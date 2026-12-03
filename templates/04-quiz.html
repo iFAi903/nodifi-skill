@@ -1,0 +1,396 @@
+<!doctype html>
+<!--
+  nodifi 模板 · ⑤ 检索式自测（房间平面图 + 闭卷巡宫）
+  已在两个真实主题上跑通。文件里带一份**真跑过两轮的示例数据**，是一份示例，不是模板占位符——用时把 DATA 区整段换成你的主题即可。用法：只改 ROOMS 数组与 KEY（每个主题一个独立 key，别共用）。
+  引擎契约：忘过的排最前；答案 ≤3 句；答案必须指回 ①-④ 的出处。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>五间房自测｜<主题></title>
+<style>
+  :root{
+    --bg:#0a1420;--ink:#e9eff6;--muted:#7c93a9;--line:rgba(233,239,246,.14);
+    --amber:#f0b429;--cyan:#4cd6e8;--green:#6ee7a8;--red:#ef476f;--violet:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#050b13;color:var(--ink);
+    font-family:"PingFang SC","Noto Sans SC","Hiragino Sans GB",system-ui,sans-serif;overflow:hidden}
+  #app{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr}
+  header{display:flex;align-items:center;gap:18px;padding:20px 30px 12px}
+  h1{font-size:16px;margin:0;font-weight:500;letter-spacing:.06em}
+  header p{margin:0;font-size:12px;color:var(--muted)}
+  #acts{margin-left:auto;display:flex;gap:10px;align-items:center}
+  button{font:inherit;font-size:13px;padding:8px 15px;border-radius:8px;cursor:pointer;
+    border:1px solid rgba(233,239,246,.24);background:transparent;color:var(--ink);letter-spacing:.03em}
+  button:hover{border-color:var(--ink)}
+  button.primary{background:var(--ink);border-color:var(--ink);color:#0a1420;font-weight:600}
+  #main{display:grid;grid-template-columns:206px 1fr 372px;gap:0;min-height:0}
+  @media(max-width:1080px){#main{grid-template-columns:180px 1fr}#card{display:none}}
+  /* rooms list */
+  #rooms{border-right:1px solid var(--line);padding:10px 12px;overflow-y:auto}
+  .rm{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:9px;cursor:pointer;
+    margin-bottom:4px;transition:.16s;border:1px solid transparent}
+  .rm:hover{background:rgba(233,239,246,.04)}
+  .rm.on{background:rgba(233,239,246,.07);border-color:var(--line)}
+  .rm .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+  .rm .nm{font-size:13px;line-height:1.35}
+  .rm .meta{font-size:11px;color:var(--muted);margin-top:2px}
+  /* plan */
+  #plan{position:relative;display:flex;align-items:center;justify-content:center;padding:10px 24px 18px;min-height:0}
+  svg{width:100%;height:100%;max-height:100%}
+  .obj{cursor:pointer}
+  .obj:hover .box{fill-opacity:.16}
+  .obj text{pointer-events:none;user-select:none}
+  /* card */
+  #card{border-left:1px solid var(--line);padding:26px 24px 40px;overflow-y:auto}
+  #card .q{font-size:11px;letter-spacing:.18em;color:var(--muted);margin-bottom:10px}
+  #card h2{font-size:19px;line-height:1.5;margin:0 0 18px;font-weight:600}
+  #card .reveal{border-top:1px dashed var(--line);padding-top:16px;margin-top:6px}
+  #card .a{font-size:14px;line-height:2;color:#c8d6e3;margin:0 0 16px}
+  #card .src{font-size:11.5px;line-height:1.8;color:var(--muted);letter-spacing:.02em}
+  #card .src b{color:var(--cyan);font-weight:500}
+  .empty{color:var(--muted);font-size:13px;line-height:2}
+  /* 巡宫 overlay */
+  #tour{position:fixed;inset:0;background:rgba(5,11,19,.97);display:none;
+    align-items:center;justify-content:center;z-index:20;padding:32px}
+  #tour.on{display:flex}
+  #tbox{width:min(760px,100%)}
+  #tprog{font-size:11px;letter-spacing:.18em;color:var(--muted);margin-bottom:22px;
+    display:flex;justify-content:space-between}
+  #tq{font-size:26px;line-height:1.65;font-weight:500;margin-bottom:26px}
+  #ta{font-size:15px;line-height:2;color:#c8d6e3;border-top:1px dashed var(--line);
+    padding-top:20px;display:none}
+  #ta.on{display:block}
+  #ta .src{font-size:11.5px;color:var(--muted);margin-top:16px}
+  #tbtns{margin-top:30px;display:flex;gap:12px}
+  #tres{font-size:15px;line-height:2}
+  #tres b{color:var(--amber)}
+  .tag{display:inline-block;font-size:10px;letter-spacing:.1em;padding:2px 7px;
+    border-radius:4px;border:1px solid var(--line);color:var(--muted);margin-left:8px;vertical-align:2px}
+  pre{padding:18px;border:1px solid var(--line);border-radius:10px;overflow:auto;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.95;
+    white-space:pre-wrap;color:#c8d6e3;background:rgba(255,255,255,.02);margin:0 0 14px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <h1>五间房自测 · <主题></h1>
+      <p>每件家具只挂一个问题。先自己答，再揭开——最后给你看忘了哪几件。<b style="color:#f0b429">当天别做巡宫：刚看完就答，测的是短期记忆。</b></p>
+    </div>
+    <div id="acts">
+      <button id="btn-tour" class="primary">巡宫（闭卷）</button>
+      <button id="btn-prompt">复用提示词</button>
+      <button id="btn-reset">清空进度</button>
+    </div>
+  </header>
+  <div id="main">
+    <nav id="rooms"></nav>
+    <div id="plan"><svg id="svg" viewBox="0 0 1000 660" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <aside id="card"><div class="empty">点房间里的任意一件家具。<br>每件家具背后是一个问题——不是一段解释。</div></aside>
+  </div>
+</div>
+
+<div id="tour"><div id="tbox">
+  <div id="tprog"><span id="tcount"></span><span id="troom"></span></div>
+  <div id="tq"></div>
+  <div id="ta"></div>
+  <div id="tbtns"></div>
+</div></div>
+
+<script>
+const NS='http://www.w3.org/2000/svg';
+const ROOMS=[
+ {id:'r1',name:'第一间：到底断言了什么',color:'#f0b429',
+  items:[
+   {ic:'π',label:'素数计数',q:'黎曼猜想为什么是一个关于「误差」的命题？',
+    a:'素数计数 π(X) 与其估算 Li(X) 之间有一个差。黎曼猜想断言这个差的上界是 √X 量级。',
+    src:'<b>04-速查 §1</b>　/　<b>01-动画 幕①</b>'},
+   {ic:'½',label:'二分之一',q:'猜想到底断言了 ζ 的哪一件事？',
+    a:'所有非平凡零点的实部都等于 1/2。这句与「误差是 √X 量级」等价。',
+    src:'<b>04-速查 §1</b>　/　<b>01-动画 幕①</b>'},
+   {ic:'ƒ',label:'函数域',q:'同一个命题在函数域上早就成立了，靠的是什么？',
+    a:'靠辅助函数加重数：让它在零点处有高重数零点，把次数下界顶上去，与上界相撞。函数域有导数，重数随时可得。',
+    src:'<b>03-流程图 m2/m3</b>　/　<b>04-速查 §2</b>'},
+   {ic:'10²²',label:'已核验',q:'现在核验了多少个零点？这算证明吗？',
+    a:'超过 10²² 个，全部落在 1/2 上。不算证明：验证有限个点推不出全体。',
+    src:'<b>04-速查 §1</b>　/　<b>01-动画 幕①</b>'}
+  ]},
+ {id:'r2',name:'第二间：卡在哪',color:'#ef476f',
+  items:[
+   {ic:'m',label:'多重性',q:'Stepanov 的办法，全部力气花在哪个量上？',
+    a:'重数。让辅助对象在零点处带高重数，重数越高，能被逼出的次数下界越高，矛盾越硬。',
+    src:'<b>03-流程图 m3</b>　/　<b>02-交互 第二关</b>'},
+   {ic:'∂',label:'没有导数',q:'整数上的障碍，一句话说是什么？',
+    a:'没有微分。你无法让一个整数「重根」，重数这个概念在整数上不存在。',
+    src:'<b>02-交互 第二关</b>　/　<b>04-速查 §2</b>'},
+   {ic:'…',label:'六十年',q:'卡住的这些年，换到了什么？',
+    a:'只换到更弱的结论，比如已知的无零点区域。不是原命题。',
+    src:'<b>01-动画 幕③</b>　/　<b>04-速查 §2</b>'},
+   {ic:'⇄',label:'不能照搬',q:'函数域的证明为什么不能直接搬到整数上？',
+    a:'因为整条论证依赖求导，而整数域没有对应的结构可以求导。',
+    src:'<b>04-速查 §2</b>　/　<b>02-交互 第二关</b>'}
+  ]},
+ {id:'r3',name:'第三间：换掉了什么',color:'#4cd6e8',
+  items:[
+   {ic:'⛰',label:'迭代表塔',q:'Claude 用什么替代了求导产生的重数？',
+    a:'改成叠塔：在完全确定的酉群之间迭代 theta 提升 U(X₀)→…→U(X_m)，每一层贡献一点重数。',
+    src:'<b>03-流程图 m8</b>　/　<b>02-交互 第三关</b>'},
+   {ic:'√',label:'链长',q:'为什么链长取到 √X 就够？',
+    a:'每层模仿出 √ 量级的性质，总量按 m² 涨。要凑到 X 量级，m 取 √X 即可。',
+    src:'<b>03-流程图 m8</b>　/　<b>01-动画 幕④</b>'},
+   {ic:'①',label:'起手那一步',q:'时间线的第一步是什么？',
+    a:'2026-10-06，重做 Stepanov 的行列式那一步。先夯地基，再找攻击路线。',
+    src:'<b>03-流程图 m4</b>　/　<b>04-速查 §6</b>'},
+   {ic:'"',label:'作者自述',q:'Alpöge 本人怎么评价自己对这部分的理解？',
+    a:'他写：这部分是他转述 Claude 的摘要，可能完全说不通，并为此道歉。',
+    src:'<b>04-速查 §3/§7</b>　/　<b>01-动画 幕⑤</b>'}
+  ]},
+ {id:'r4',name:'第四间：凭什么信',color:'#6ee7a8',
+  items:[
+   {ic:'#',label:'规模',q:'这份证明的规模，三个数字是什么？',
+    a:'175,187 个文件，17,374,215 行，零注释。其中 15,531,759 行是代码，其余是空行。',
+    src:'<b>04-速查 §4</b>　/　<b>03-流程图 v1</b>'},
+   {ic:'✓',label:'独立内核',q:'除了 Lean 自己，还有哪些程序接受了它？',
+    a:'nanoda（Rust 写的独立内核）、con-leche、con-ron、lean4lean。它们读同一份导出。',
+    src:'<b>04-速查 §4</b>　/　<b>03-流程图 v3</b>'},
+   {ic:'≡',label:'字节一致',q:'怎么证明没有人偷偷改过地基？',
+    a:'断网只读沙箱独立重建，导出 61,570,595,788 字节，与发布版本逐字节相同；Mathlib 文件与官方 cache 一致。',
+    src:'<b>03-流程图 v2</b>　/　<b>04-速查 §4</b>'},
+   {ic:'?',label:'证不了的事',q:'机器验收通过，不等于什么？',
+    a:'不等于人类理解了为什么。它只保证每一步推导合法，不保证有人能复述这条论证。',
+    src:'<b>04-速查 §4</b>　/　<b>03-流程图 v4</b>'}
+  ]},
+ {id:'r5',name:'第五间：跟我有什么关系',color:'#a78bfa',
+  items:[
+   {ic:'25',label:'二十五万页',q:'「25 万页草稿」这个说法哪里不对？',
+    a:'作者原话是：他自己写着玩，到了 25 万页以上，然后决定不发布。发布的只有 Lean 代码。',
+    src:'<b>04-速查 §7</b>'},
+   {ic:'@',label:'身份归因',q:'「Anthropic 数学家」这个身份，有原文支持吗？',
+    a:'没有。remark 里只提到给 Dario 发过消息、致谢 Anthropic 同事，没有自述职务。这条来自公众号。',
+    src:'<b>04-速查 §7</b>　/　<b>03-流程图 m1</b>'},
+   {ic:'¥',label:'影响面',q:'这会影响你的银行、加密方式或手机吗？',
+    a:'不影响。它不涉及任何正在使用的加密、软件或金融系统。',
+    src:'<b>04-速查 §5</b>'},
+   {ic:'≠',label:'真正改变的',q:'这件事真正改变的是什么？',
+    a:'可信度的来源：可以不只靠同行评议，靠机器复验。但理解仍要人来完成。',
+    src:'<b>04-速查 §5</b>　/　<b>01-动画 幕⑤</b>'}
+  ]}
+];
+
+const KEY='nodifi_riemann_2026_v1';
+let STORE_OK=true;
+let stat={};  // {itemId: {seen:1, ok:n, bad:n, last:ts}}
+try{stat=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){stat={};STORE_OK=false}
+function save(){if(!STORE_OK)return;try{localStorage.setItem(KEY,JSON.stringify(stat))}catch(e){STORE_OK=false}}
+
+// id 化
+ROOMS.forEach((r,ri)=>r.items.forEach((it,i)=>{it.id=r.id+'-'+i; it.room=r; it.ri=ri}));
+const ALL=ROOMS.flatMap(r=>r.items);
+
+const svg=document.getElementById('svg');
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+
+let cur=0, curItem=null;
+
+function drawPlan(){
+  svg.innerHTML='';
+  const r=ROOMS[cur], col=r.color;
+  // 地面
+  el('rect',{x:30,y:30,width:940,height:600,rx:14,fill:'rgba(255,255,255,.012)',stroke:'rgba(233,239,246,.16)','stroke-width':2},svg);
+  // 网格
+  const g=el('g',{stroke:'rgba(233,239,246,.045)'},svg);
+  for(let x=70;x<950;x+=70) el('line',{x1:x,y1:36,x2:x,y2:624},g);
+  for(let y=70;y<620;y+=70) el('line',{x1:36,y1:y,x2:964,y2:y},g);
+  // 门
+  el('rect',{x:452,y:624,width:96,height:8,fill:'#050b13'},svg);
+  el('path',{d:'M452,624 A96,96 0 0 0 548,624',fill:'none',stroke:'rgba(233,239,246,.10)','stroke-width':1,'stroke-dasharray':'3 6'},svg);
+  // 房间名
+  const t=el('text',{x:56,y:76,fill:col,'font-size':15,'letter-spacing':4,'opacity':.8},svg);
+  t.textContent=r.name;
+  const sub=el('text',{x:56,y:100,fill:'rgba(124,147,169,.75)','font-size':11.5,'letter-spacing':1},svg);
+  sub.textContent=r.items.length+' 件家具 · 点一件，答一个问题';
+
+  const pos=[[300,240],[700,240],[300,480],[700,480],[500,600]];
+  r.items.forEach((it,i)=>{
+    const [x,y]=pos[i];
+    const gg=el('g',{class:'obj',tabindex:0},svg);
+    const active = curItem===it.id;
+    el('rect',{x:x-88,y:y-56,width:176,height:112,rx:12,
+      fill:col,'fill-opacity':active?.20:.06,
+      stroke:col,'stroke-opacity':active?.9:.34,'stroke-width':active?2:1.3,
+      class:'box',style:'transition:.18s'},gg);
+    // 图标
+    const ic=el('text',{x:x,y:y-12,fill:col,'font-size':26,'text-anchor':'middle','font-family':'ui-monospace,Menlo,monospace'},gg);
+    ic.textContent=it.ic;
+    // 标签
+    const lb=el('text',{x:x,y:y+26,fill:'#e9eff6','font-size':13.5,'text-anchor':'middle'},gg);
+    lb.textContent=it.label;
+    // 状态点
+    const s=stat[it.id];
+    if(s&&s.bad>0){
+      el('circle',{cx:x+72,cy:y-40,r:5,fill:'#ef476f','fill-opacity':.9},gg);
+    }else if(s&&s.ok>0){
+      el('circle',{cx:x+72,cy:y-40,r:5,fill:'#6ee7a8','fill-opacity':.9},gg);
+    }
+    gg.addEventListener('click',()=>select(it));
+    gg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(it)}});
+  });
+}
+
+function drawRooms(){
+  const nav=document.getElementById('rooms'); nav.innerHTML='';
+  ROOMS.forEach((r,i)=>{
+    const d=document.createElement('div');
+    d.className='rm'+(i===cur?' on':'');
+    const known=r.items.filter(it=>stat[it.id]&&stat[it.id].ok>0).length;
+    d.innerHTML=`<span class="dot" style="background:${r.color}"></span>
+      <span><span class="nm">${r.name.replace('第','').replace('间：','· ')}</span>
+      <span class="meta">${r.items.length} 件 · 记得 ${known}</span></span>`;
+    d.onclick=()=>{cur=i;curItem=null;drawRooms();drawPlan();resetCard()};
+    nav.appendChild(d);
+  });
+}
+
+function resetCard(){
+  document.getElementById('card').innerHTML=
+    '<div class="empty">点房间里的任意一件家具。<br>每件家具背后是一个问题——不是一段解释。</div>';
+}
+
+function select(it){
+  curItem=it.id; drawPlan();
+  const s=stat[it.id]||{ok:0,bad:0};
+  const c=document.getElementById('card');
+  c.innerHTML=`
+    <div class="q">问题　<span class="tag">${s.ok?'答对 '+s.ok+' 次':'未测'}</span>${s.bad?'<span class="tag" style="color:#ef476f;border-color:rgba(239,71,111,.5)">忘过 '+s.bad+' 次</span>':''}</div>
+    <h2>${it.q}</h2>
+    <div id="ans" style="display:none">
+      <div class="reveal"><p class="a">${it.a}</p><div class="src">出处　${it.src}</div></div>
+      <div style="margin-top:22px;display:flex;gap:10px">
+        <button id="ok" class="primary">答对了</button>
+        <button id="no">没答上</button>
+      </div>
+    </div>
+    <button id="rev" style="margin-top:6px">先想一想，再揭开</button>`;
+  document.getElementById('rev').onclick=e=>{
+    document.getElementById('ans').style.display='';
+    e.target.style.display='none';
+  };
+  document.getElementById('ok').onclick=()=>rate(it,true);
+  document.getElementById('no').onclick=()=>rate(it,false);
+}
+
+function rate(it,ok){
+  const s=stat[it.id]||{ok:0,bad:0,seen:0};
+  s.seen=(s.seen||0)+1; ok?s.ok++:s.bad++; s.last=Date.now();
+  stat[it.id]=s; save(); drawRooms(); drawPlan();
+  const c=document.getElementById('card');
+  c.innerHTML=`<div class="empty" style="color:${ok?'#6ee7a8':'#ef476f'}">
+    ${ok?'记下了。':'标红了——下次巡宫它会优先出现。'}</div>
+    <div class="empty" style="margin-top:14px">${ok?it.a:`答案：${it.a}`}</div>`;
+}
+
+/* ---------- 巡宫 ---------- */
+let queue=[], qi=0, tourRes=[];
+const tour=document.getElementById('tour');
+function startTour(){
+  // 忘过的优先，其余随机序
+  const weak=ALL.filter(it=>stat[it.id]&&stat[it.id].bad>stat[it.id].ok);
+  const rest=ALL.filter(it=>!weak.includes(it)).sort(()=>Math.random()-.5);
+  queue=[...weak,...rest].slice(0,20);
+  qi=0; tourRes=[]; tour.classList.add('on'); renderTour();
+}
+function renderTour(){
+  const it=queue[qi];
+  if(!it){ endTour(); return; }
+  document.getElementById('tcount').textContent=`${qi+1} / ${queue.length}`;
+  document.getElementById('troom').textContent=it.room.name;
+  document.getElementById('tq').textContent=it.q;
+  const a=document.getElementById('ta');
+  a.className=''; a.innerHTML=`<p class="a" style="margin:0 0 12px">${it.a}</p><div class="src">出处　${it.src}</div>`;
+  document.getElementById('tbtns').innerHTML='<button class="primary" id="t1">想好了，看答案</button>';
+  document.getElementById('t1').onclick=()=>{
+    a.classList.add('on');
+    document.getElementById('tbtns').innerHTML=
+      '<button id="t2" class="primary">答对了</button><button id="t3">没答上</button>';
+    document.getElementById('t2').onclick=()=>answer(true);
+    document.getElementById('t3').onclick=()=>answer(false);
+  };
+}
+function answer(ok){
+  const it=queue[qi];
+  const s=stat[it.id]||{ok:0,bad:0,seen:0};
+  s.seen=(s.seen||0)+1; ok?s.ok++:s.bad++; s.last=Date.now();
+  stat[it.id]=s; save(); tourRes.push([it,ok]);
+  qi++; renderTour();
+}
+function endTour(){
+  const good=tourRes.filter(r=>r[1]).length;
+  const bad=tourRes.filter(r=>!r[1]).map(r=>r[0]);
+  document.getElementById('tcount').textContent='结束';
+  document.getElementById('troom').textContent='';
+  document.getElementById('tq').textContent='';
+  const a=document.getElementById('ta'); a.className=''; a.innerHTML='';
+  document.getElementById('tres')||document.getElementById('tbox').insertAdjacentHTML('beforeend','<div id="tres"></div>');
+  const res=document.getElementById('tres');
+  res.innerHTML=`<div style="font-size:15px;line-height:2;margin-bottom:18px">
+      这轮记住 <b>${good}</b> / ${tourRes.length}。<br>
+      ${bad.length?'忘掉的那几件，下次巡宫会排在最前面：':'全部答上，说明你已经能自己复述这条链了。'}
+    </div>
+    ${bad.length?'<div class="src" style="font-size:13px;line-height:2">'+bad.map(b=>'· '+b.q).join('<br>')+'</div>':''}
+    <div style="margin-top:26px"><button class="primary" id="tdone">回到房间</button></div>`;
+  document.getElementById('tbtns').innerHTML='';
+  document.getElementById('tdone').onclick=()=>{tour.classList.remove('on');res.remove();drawRooms();drawPlan()};
+  drawRooms(); drawPlan();
+}
+document.getElementById('btn-tour').onclick=startTour;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&tour.classList.contains('on')){tour.classList.remove('on')}});
+
+/* ---------- 复用提示词 ---------- */
+const PROMPT=`你在帮我做「记忆留存」这一步，不要重新讲解内容，只做检索训练。
+
+输入：一个主题下已经产出的学习材料（动画、交互、流程图、速查笔记任选），以及我自己的疑问清单。
+
+请按以下规则做：
+1. 建 3–5 间「房」。一间房 = 一个我真实会问的疑问，不是章节标题。房名写成疑问句。
+2. 每间房放 3–5 件「家具」。一件家具 = 一个可被单独回答的事实性/机制性问题。
+3. 每件家具只给：① 一个问题（问「是什么/为什么/关键动作是哪个」，不问「请介绍」）② 一段不超过 3 句的答案 ③ 出处（指向哪份材料的哪一节）。
+4. 答案里禁止复述整个主题。家具是索引，不是摘要。
+5. 标的优先级：把「我以为我知道但说不清」的点做成家具，不要平均覆盖。
+6. 输出单文件 HTML：房间平面图可点、每件家具先出问题、点击后揭开答案、可给「答对/没答上」打分、忘过的下次优先出现。
+7. 最后附一条：这份材料里还有哪三件事我没问，但应该问。
+
+现在开始，主题是：【主题名】。材料在：【文件路径或章节】。我的疑问清单在：【疑问文件名】。`;
+
+let promptShown=false;
+document.getElementById('btn-prompt').onclick=()=>{
+  const c=document.getElementById('card');
+  c.innerHTML=`<div class="q">复用提示词</div>
+    <h2>下次换一个主题，直接套这一段</h2>
+    <pre id="ptext">${PROMPT.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</pre>
+    <div class="src" style="margin-bottom:18px">为什么这么写：第 1 条防止 AI 按章节切（那样得到的是目录，不是记忆）；第 3 条把粒度压到「一问一答」；第 4 条防止它把家具做成一排摘要；第 7 条是钩子——它往往比你想到的更值得问。</div>
+    <button id="copy" class="primary">复制</button>
+    <div id="cp" style="font-size:12px;color:#6ee7a8;margin-top:10px;height:16px"></div>`;
+  document.getElementById('copy').onclick=()=>{
+    const t=document.getElementById('ptext').innerText;
+    const done=()=>{document.getElementById('cp').textContent='已复制'};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(fb)}else fb();
+    function fb(){
+      const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta);
+      ta.select(); try{document.execCommand('copy')}catch(e){} ta.remove(); done();
+    }
+  };
+};
+document.getElementById('btn-reset').onclick=()=>{
+  if(!confirm('清空所有答题记录？')) return;
+  stat={}; save(); drawRooms(); drawPlan(); resetCard();
+};
+
+drawRooms(); drawPlan();
+window.__state=()=>({cur,curItem,stat,rooms:ROOMS.map(r=>r.name)});
+</script>
+</body>
+</html>

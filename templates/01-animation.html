@@ -1,0 +1,390 @@
+<!doctype html>
+<!--
+  nodifi 模板 · ① 轮廓动画（Canvas 时间轴引擎）
+  已在两个真实主题上跑通。文件里带一份**真跑过两轮的示例数据**，是一份示例，不是模板占位符——用时把 DATA 区整段换成你的主题即可。用法：只改 ACTS / SUBS / act1..act5 五个绘制函数，引擎不要动。
+  DATA 区标了 ===== DATA ===== 的地方就是你要改的全部；其余是引擎。
+  引擎契约：render(t) 是纯函数；window.seek(t) 供自动化验证；const DUR 必须存在。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title><主线> · 2 分钟讲解</title>
+<style>
+  :root{--bg:#0a1420;--ink:#e9eff6;--muted:#7c93a9;--amber:#f0b429;--cyan:#4cd6e8;--red:#ef476f;--green:#6ee7a8}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#050b13;color:var(--ink);
+    font-family:"PingFang SC","Noto Sans SC","Hiragino Sans GB",system-ui,sans-serif}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:18px}
+  #stage{position:relative;width:min(100%,calc((100vh - 36px) * 16 / 9));aspect-ratio:16/9;
+    border-radius:10px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+  canvas{display:block;width:100%;height:100%}
+  #hud{position:absolute;left:0;right:0;bottom:0;padding:0 22px 16px;
+    background:linear-gradient(to top,rgba(5,11,19,.92),rgba(5,11,19,0));opacity:0;transition:opacity .25s}
+  #stage:hover #hud,#hud.on{opacity:1}
+  #bar{display:flex;gap:6px;height:16px;align-items:flex-end;cursor:pointer}
+  .seg{flex:1;height:3px;background:rgba(233,239,246,.16);border-radius:2px;position:relative;overflow:hidden}
+  .seg i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--ink);border-radius:2px}
+  .seg.cur i{background:var(--amber)}
+  #row{display:flex;align-items:center;gap:14px;margin-top:9px;font-size:12px;letter-spacing:.04em;color:var(--muted)}
+  #play{width:26px;height:26px;border-radius:50%;border:1px solid rgba(233,239,246,.25);
+    background:none;color:var(--ink);cursor:pointer;font-size:11px;line-height:1;padding:0}
+  #act{color:var(--amber);font-weight:600;letter-spacing:.08em}
+  #tc{margin-left:auto;font-variant-numeric:tabular-nums}
+  #hint{position:absolute;right:22px;top:18px;font-size:11px;color:var(--muted);opacity:.6;letter-spacing:.08em}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="hint">SPACE 播放 / ← → 跳转</div>
+  <div id="hud">
+    <div id="bar"></div>
+    <div id="row"><button id="play">❚❚</button><span id="act"></span><span id="tc"></span></div>
+  </div>
+</div></div>
+<script>
+const W=1600,H=900;
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const dpr=Math.min(window.devicePixelRatio||1,2);
+cv.width=W*dpr;cv.height=H*dpr;ctx.scale(dpr,dpr);
+const C={bg:'#0a1420',ink:'#e9eff6',muted:'#7c93a9',amber:'#f0b429',cyan:'#4cd6e8',red:'#ef476f',green:'#6ee7a8'};
+
+const ACTS=[
+  {t0:0,t1:24,label:'① 误差有多大'},
+  {t0:24,t1:48,label:'② 函数域已经解决'},
+  {t0:48,t1:72,label:'③ 整数上没有求导'},
+  {t0:72,t1:96,label:'④ 换一个动作：叠塔'},
+  {t0:96,t1:120,label:'⑤ 结果：无人能读'}
+];
+const DUR=120;
+const SUBS=[
+ [1.0,6.6,'1859 年，黎曼问的是一个关于「误差」的问题。'],
+ [6.8,12.4,'数到 X 为止有几个素数，可以估。估得准不准，差多少？'],
+ [12.6,18.6,'黎曼猜想说：误差不超过 √X 量级。这句话卡了人类 167 年。'],
+ [18.8,23.6,'它被验证到 10²² 个零点，但没有证明。'],
+ [24.8,31.0,'同一句话，在「函数域」上 1970 年代就被证明了。'],
+ [31.2,37.6,'Stepanov 的办法：造一个辅助对象，让它在零点处「重根」。'],
+ [37.8,43.4,'重数越高，次数下界越高，最后逼出矛盾。多重性就是全部力气所在。'],
+ [43.6,47.8,'在函数域里，重数就是求几次导。随时可得。'],
+ [48.8,55.0,'换到整数上，没有求导。你没法让一个整数「重根」。'],
+ [55.2,61.6,'数学家试了六十年：找替代品，放弃一部分，换取别的。'],
+ [61.8,67.4,'2026 年 10 月 6 日，Claude 从这里开始：先重做行列式那一步。'],
+ [67.6,71.8,'然后它给了一个谁都没想到的替换。'],
+ [72.8,79.0,'不要求导了。改成「叠塔」：一层套一层，每层只模仿出一点重数。'],
+ [79.2,85.4,'一层给一点不够。Claude 算出的链长是 √X —— 刚好够。'],
+ [85.6,91.6,'U(X₀)→U(X₁)→…→U(X_m)，m 取到 √X 量级，重数才凑够。'],
+ [91.8,95.8,'2026 年 11 月 16 日，广义黎曼猜想一起解决。'],
+ [96.8,103.0,'机器验收完毕。17,374,215 行 Lean 代码，零注释。'],
+ [103.2,109.4,'48 小时单线程复验，81 GB 内存；另一个独立内核 27 分钟跑完并接受。'],
+ [109.6,115.2,'作者自己说：Claude 的摘要，他转述出来「可能完全说不通」。'],
+ [115.4,119.8,'这次的门槛不是想出证明，是读懂证明。']
+];
+
+function ease(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2}
+function clamp(v,a=0,b=1){return Math.max(a,Math.min(b,v))}
+function seg(t,a,b){return clamp((t-a)/(b-a))}
+function fadeWin(t,a,b,f=.7){return Math.min(seg(t,a,a+f),1-seg(t,b-f,b))}
+function txt(s,x,y,o={}){
+  const {size=28,color=C.ink,align='left',weight=400,mono=false,ls=0,alpha=1}=o;
+  ctx.save();ctx.globalAlpha*=alpha;ctx.fillStyle=color;
+  ctx.font=`${weight} ${size}px ${mono?'ui-monospace,SFMono-Regular,Menlo,monospace':'"PingFang SC","Noto Sans SC",system-ui,sans-serif'}`;
+  ctx.textAlign=align;ctx.textBaseline='middle';
+  if(ls===0)ctx.fillText(s,x,y);
+  else{const ch=[...s];let tot=0;ch.forEach(k=>tot+=ctx.measureText(k).width+ls);tot-=ls;
+    let cx=align==='left'?x:align==='right'?x-tot:x-tot/2;ctx.textAlign='left';
+    ch.forEach(k=>{ctx.fillText(k,cx,y);cx+=ctx.measureText(k).width+ls});}
+  ctx.restore();
+}
+function line(x1,y1,x2,y2,color,w=1,dash=null,alpha=1){
+  ctx.save();ctx.globalAlpha*=alpha;ctx.strokeStyle=color;ctx.lineWidth=w;
+  if(dash)ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();
+}
+function arrow(x1,y1,x2,y2,color,w=2,head=9,alpha=1){
+  line(x1,y1,x2,y2,color,w,null,alpha);
+  const a=Math.atan2(y2-y1,x2-x1);
+  ctx.save();ctx.globalAlpha*=alpha;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-head*Math.cos(a-.42),y2-head*Math.sin(a-.42));
+  ctx.lineTo(x2-head*Math.cos(a+.42),y2-head*Math.sin(a+.42));ctx.closePath();ctx.fill();ctx.restore();
+}
+function dot(x,y,r,color,alpha=1){ctx.save();ctx.globalAlpha*=alpha;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.restore()}
+function glow(x,y,r,color,alpha=.35){const g=ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,color);g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.save();ctx.globalAlpha*=alpha;ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.restore()}
+function circle(x,y,r,color,w=1,dash=null,alpha=1){ctx.save();ctx.globalAlpha*=alpha;ctx.strokeStyle=color;
+  ctx.lineWidth=w;if(dash)ctx.setLineDash(dash);ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke();ctx.restore()}
+function bg(){ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  const g=ctx.createRadialGradient(W*.5,H*.42,60,W*.5,H*.5,W*.78);
+  g.addColorStop(0,'rgba(30,60,90,.42)');g.addColorStop(1,'rgba(5,11,19,0)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.strokeStyle='rgba(233,239,246,.035)';ctx.lineWidth=1;
+  for(let x=0;x<W;x+=80){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+  for(let y=0;y<H;y+=80){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}ctx.restore()}
+
+/* ① 误差 */
+function act1(t){
+  const a=fadeWin(t,0,24);
+  const ox=190,oy=660,w=1180,h=380;
+  line(ox,oy,ox+w,oy,'rgba(233,239,246,.22)',1,null,a);
+  line(ox,oy,ox,oy-h,'rgba(233,239,246,.22)',1,null,a);
+  txt('数到 X 为止的素数个数',ox+w/2,oy+62,{size:15,color:C.muted,align:'center',alpha:a});
+  txt('个数',ox-14,oy-h,{size:14,color:C.muted,align:'right',alpha:a});
+  // π(X) 阶梯
+  const p=seg(t,5,15);
+  ctx.save();ctx.globalAlpha*=a;ctx.strokeStyle=C.amber;ctx.lineWidth=2.2;ctx.beginPath();
+  let xx=ox, yy=oy-30;
+  const steps=28;
+  ctx.moveTo(ox,oy-30);
+  for(let i=1;i<=steps*p;i++){
+    const u=i/steps, X=ox+w*u;
+    const lvl=oy-30-(h*.62)*Math.pow(u,.55);
+    ctx.lineTo(X,yy); ctx.lineTo(X,lvl); yy=lvl;
+  }
+  ctx.stroke();ctx.restore();
+  txt('实际个数 π(X)',ox+w*.52,oy-30-(h*.62)*Math.pow(.52,.55)-40,{size:14,color:C.amber,alpha:seg(t,7,9)*a});
+  // Li(X)
+  const q=seg(t,8,16);
+  ctx.save();ctx.globalAlpha*=a;ctx.strokeStyle=C.cyan;ctx.lineWidth=2;ctx.setLineDash([8,7]);
+  ctx.beginPath();
+  for(let i=0;i<=100*q;i++){const u=i/100;const X=ox+w*u;const Y=oy-30-(h*.62)*Math.pow(u,.55)+22*(1-u*0.2);
+    i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)}
+  ctx.stroke();ctx.restore();
+  txt('估算 Li(X)',ox+w*.8,oy-30-(h*.62)*Math.pow(.8,.55)+44,{size:14,color:C.cyan,alpha:seg(t,10,12)*a});
+  // 误差带
+  const r=seg(t,12.6,18);
+  if(r>0){
+    ctx.save();ctx.globalAlpha*=a*r*.5;ctx.fillStyle='rgba(239,71,111,.13)';
+    for(let i=0;i<=60;i++){const u=i/60;const X=ox+w*u;
+      const base=oy-30-(h*.62)*Math.pow(u,.55)+11*(1-u*.2);
+      const band=(h*.055)*Math.sqrt(u)*(1.6-u*.5);
+      ctx.fillRect(X-3,base-band,6,band*2);}
+    ctx.restore();
+    txt('黎曼猜想：误差 ≤ √X 量级',ox+w*.42,oy-h-18,{size:17,color:C.red,alpha:a*r});
+  }
+}
+
+/* ② 函数域：多重性 */
+function act2(t){
+  const a=fadeWin(t,24,48);
+  const cx=700,cy=430;
+  // 曲线 + 零点
+  const p=seg(t,26,34);
+  ctx.save();ctx.globalAlpha*=a;ctx.strokeStyle=C.cyan;ctx.lineWidth=2.2;
+  ctx.beginPath();
+  for(let i=0;i<=200*p;i++){const u=i/200;const X=200+1200*u;
+    const Y=cy-70*Math.sin(u*Math.PI*2.1)-18*Math.sin(u*Math.PI*5.4);
+    i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)}
+  ctx.stroke();ctx.restore();
+  txt('函数域：一条曲线，零点看得见',200,250,{size:16,color:C.cyan,alpha:a*seg(t,26,29)});
+  // 辅助对象 P
+  const m=seg(t,31,38);
+  if(m>0){
+    txt('P(z) 在零点处要「重根」',200,290,{size:16,color:C.amber,alpha:a*m});
+    for(let i=0;i<4;i++){
+      const u=.18+i*.23, X=200+1200*u;
+      const Y=cy-70*Math.sin(u*Math.PI*2.1)-18*Math.sin(u*Math.PI*5.4);
+      glow(X,Y,44+m*26,C.amber,.32*a*m);
+      for(let k=1;k<=3;k++) circle(X,Y,k*8*Math.min(1,m*1.4),'rgba(240,180,41,.5)',1,null,a*m);
+      dot(X,Y,4,C.amber,a*m);
+    }
+  }
+  // 重数 → 次数下界 → 矛盾
+  const c=seg(t,38,44);
+  if(c>0){
+    const x0=1050;
+    txt('重数 m 越高',x0,560,{size:15,color:C.ink,alpha:a*c});
+    txt('可用次数下界越高',x0,600,{size:15,color:C.ink,alpha:a*c});
+    arrow(x0+10,626,x0+10,690,C.red,2,9,a*c);
+    txt('逼出矛盾',x0,716,{size:16,color:C.red,alpha:a*c});
+  }
+  const e=seg(t,44,47.4);
+  if(e>0){
+    txt('前提：你能对它求导',W/2,150,{size:24,color:C.green,align:'center',ls:2,alpha:a*e});
+  }
+}
+
+/* ③ 墙 */
+function act3(t){
+  const a=fadeWin(t,48,72);
+  const cx=W/2, cy=430;
+  // 左：函数域 可微
+  const lx=430;
+  txt('函数域',lx,240,{size:18,color:C.cyan,align:'center',ls:4,alpha:a*seg(t,48.8,51)});
+  const d1=seg(t,50,54);
+  if(d1>0){
+    ctx.save();ctx.globalAlpha*=a*d1;ctx.strokeStyle=C.cyan;ctx.lineWidth=2;ctx.setLineDash([6,8]);
+    ctx.beginPath();ctx.moveTo(lx-90,cy+40);ctx.quadraticCurveTo(lx,cy-70,lx+90,cy+40);ctx.stroke();ctx.restore();
+    txt('f, f′, f″, …',lx,cy+110,{size:20,color:C.ink,align:'center',mono:true,alpha:a*d1});
+    txt('重数 = 求几次导',lx,cy+156,{size:14,color:C.muted,align:'center',alpha:a*d1});
+  }
+  // 中间：求导按钮被打叉
+  const d2=seg(t,54,60);
+  if(d2>0){
+    ctx.save();ctx.globalAlpha*=a*d2;ctx.strokeStyle='rgba(233,239,246,.22)';ctx.lineWidth=1.4;
+    ctx.strokeRect(cx-52,cy-26,104,52);ctx.restore();
+    txt('∂',cx,cy,{size:26,color:'rgba(233,239,246,.5)',align:'center',alpha:a*d2});
+    const x1=cx-30,y1=cy-30,x2=cx+30,y2=cy+30;
+    const g=seg(t,58,60.5);
+    line(cx-30,cy-30,cx-30+(x2-(cx-30))*g,cy-30+(y2-(cy-30))*g,C.red,3,null,a*g);
+    line(cx+30,cy-30,cx+30+(x1-(cx+30))*g,cy-30+(y1-(cy-30))*g,C.red,3,null,a*g);
+    txt('整数上没有这条路',cx,cy+86,{size:16,color:C.red,align:'center',alpha:a*seg(t,59,62)});
+  }
+  // 右：整数
+  const rx=1170;
+  txt('整数',rx,240,{size:18,color:C.amber,align:'center',ls:4,alpha:a*seg(t,49.4,52)});
+  const d3=seg(t,52,56);
+  if(d3>0){
+    for(let i=0;i<9;i++){
+      const x=rx-120+i*30, y=cy+40-Math.round(40*Math.abs(Math.sin(i*1.7)));
+      txt(String(2+i*3),x,y,{size:17,color:'rgba(240,180,41,.75)',align:'center',mono:true,alpha:a*d3});
+    }
+    txt('没有导数可用',rx,cy+156,{size:14,color:C.muted,align:'center',alpha:a*d3});
+  }
+  const f=seg(t,64.8,68);
+  if(f>0) txt('六十年里，只换到弱一些的结论',W/2,760,{size:17,color:C.muted,align:'center',ls:1,alpha:a*f});
+  // 10/6 起手
+  const g2=seg(t,68.4,71.6);
+  if(g2>0){
+    txt('2026-10-06',W/2,190,{size:15,color:C.amber,align:'center',mono:true,alpha:a*g2});
+    txt('从「重做行列式那一步」开始',W/2,220,{size:17,color:C.ink,align:'center',alpha:a*g2});
+  }
+}
+
+/* ④ 塔 */
+function act4(t){
+  const a=fadeWin(t,72,96);
+  const ox=200,oy=700,w=1200,h=430;
+  line(ox,oy,ox+w,oy,'rgba(233,239,246,.2)',1,null,a);
+  line(ox,oy,ox,oy-h,'rgba(233,239,246,.2)',1,null,a);
+  txt('需要的重数 →',ox+w,oy+46,{size:13,color:C.muted,align:'right',alpha:a});
+  txt('塔的层数 m',ox-14,oy-h,{size:13,color:C.muted,align:'right',alpha:a});
+
+  // 线性方案：每层给 1
+  const p1=seg(t,73,80);
+  if(p1>0){
+    ctx.save();ctx.globalAlpha*=a*p1;ctx.strokeStyle='rgba(233,239,246,.4)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ox+w*0.30,oy-h*0.30);ctx.stroke();ctx.restore();
+    txt('每层给 1：要 X 层，走不到',ox+w*0.16,oy-h*0.10,{size:14,color:C.muted,alpha:a*p1});
+  }
+  // 平方方案
+  const p2=seg(t,79.2,86);
+  if(p2>0){
+    ctx.save();ctx.globalAlpha*=a*p2;ctx.strokeStyle=C.cyan;ctx.lineWidth=3;
+    ctx.beginPath();
+    for(let i=0;i<=100*p2;i++){const u=i/100;const X=ox+w*0.62*u;const Y=oy-h*0.92*Math.pow(u,2);
+      i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)}
+    ctx.stroke();ctx.restore();
+    if(p2>.5){
+      const u=Math.sqrt(p2-0.5)*1.0;
+      dot(ox+w*0.62*Math.min(u,1),oy-h*0.92*Math.pow(Math.min(u,1),2),5,C.cyan,a);
+    }
+    txt('每层模仿 √：总量涨到 m²',ox+w*0.40,oy-h*0.55,{size:15,color:C.cyan,alpha:a*p2});
+  }
+  // 塔示意图
+  const p3=seg(t,85.6,92);
+  if(p3>0){
+    const bx=1150,by=620;
+    for(let i=0;i<8;i++){
+      const q=seg(t,85.6+i*0.55,87.4+i*0.55);
+      if(q<=0)continue;
+      const wid=180-i*17, yy=by-i*54;
+      ctx.save();ctx.globalAlpha*=a*q;ctx.strokeStyle=i===7?C.green:C.cyan;ctx.lineWidth=1.6;
+      ctx.strokeRect(bx-wid/2,yy-wid*0.36,wid,wid*0.34);ctx.restore();
+    }
+    txt('U(X₀) → U(X₁) → … → U(X_m)',bx,700,{size:14,color:C.ink,align:'center',mono:true,alpha:a*seg(t,88,90)});
+    txt('m ~ √X',bx,668,{size:16,color:C.green,align:'center',mono:true,alpha:a*seg(t,90,92)});
+  }
+}
+
+/* ⑤ 结果 */
+function act5(t){
+  const a=fadeWin(t,96,120);
+  const cx=W/2;
+  txt('2026-11-16　广义黎曼猜想',cx,200,{size:16,color:C.amber,align:'center',ls:4,alpha:seg(t,96.8,99)*a});
+  txt('证明成立，但没人读得完',cx,260,{size:40,color:C.ink,align:'center',weight:600,ls:3,alpha:seg(t,97.6,101)*a});
+
+  const rows=[
+    ['17,374,215','行 Lean 代码'],
+    ['0','行注释'],
+    ['175,187','个模块，全部编译通过'],
+    ['48 小时','单线程复验一次，峰值 81 GB']
+  ];
+  rows.forEach((r,i)=>{
+    const q=seg(t,99+i*1.6,101.6+i*1.6);
+    if(q<=0)return;
+    const y=360+i*74;
+    txt(r[0],cx-30,y,{size:34,color:i===1?C.red:C.ink,align:'right',mono:true,alpha:a*q});
+    txt(r[1],cx+10,y+4,{size:16,color:C.muted,alpha:a*q});
+  });
+
+  const q2=seg(t,109.6,113);
+  if(q2>0){
+    ctx.save();ctx.globalAlpha*=a*q2;ctx.fillStyle='rgba(239,71,111,.10)';
+    ctx.fillRect(cx-440,672,880,58);ctx.restore();
+    txt('「Claude 的摘要，我转述出来可能完全说不通。」—— 作者原话',cx,701,
+      {size:16,color:C.red,align:'center',alpha:a*q2});
+  }
+  const q3=seg(t,115.4,118.4);
+  if(q3>0) txt('门槛从「想出证明」变成了「读懂证明」',cx,782,{size:22,color:C.ink,align:'center',ls:2,alpha:a*q3});
+}
+
+function drawSubs(t){
+  SUBS.forEach(([s,e,tx])=>{
+    const al=Math.min(seg(t,s,s+.45),1-seg(t,e-.45,e));
+    if(al<=0)return;
+    const y=836;
+    ctx.save();ctx.globalAlpha*=al;
+    ctx.font='500 26px "PingFang SC","Noto Sans SC",system-ui,sans-serif';
+    const w=ctx.measureText(tx).width;
+    ctx.fillStyle='rgba(5,11,19,.55)';
+    const pad=18,hh=46;
+    if(ctx.roundRect)ctx.roundRect(W/2-(w+pad*2)/2,y-hh/2,w+pad*2,hh,8);
+    else ctx.rect(W/2-(w+pad*2)/2,y-hh/2,w+pad*2,hh);
+    ctx.fill();ctx.restore();
+    txt(tx,W/2,y,{size:26,color:C.ink,align:'center',weight:500,alpha:al});
+  });
+}
+function render(t){
+  bg();
+  if(t<24)act1(t);else if(t<48)act2(t);else if(t<72)act3(t);else if(t<96)act4(t);else act5(t);
+  drawSubs(t);
+  const cur=ACTS.find(a=>t>=a.t0&&t<a.t1)||ACTS[ACTS.length-1];
+  txt(cur.label,80,62,{size:15,color:'rgba(240,180,41,.85)',ls:4});
+  txt('<主题> · <一条主线的副标题>',W-80,62,{size:15,color:'rgba(124,147,169,.8)',align:'right',ls:3});
+}
+let t=0,playing=true,last=performance.now();
+const bar=document.getElementById('bar'),actEl=document.getElementById('act'),
+      tcEl=document.getElementById('tc'),playBtn=document.getElementById('play');
+ACTS.forEach((a,i)=>{
+  const d=document.createElement('div');d.className='seg';d.innerHTML='<i></i>';
+  d.onclick=e=>{const r=d.getBoundingClientRect();const u=(e.clientX-r.left)/r.width;
+    t=a.t0+(a.t1-a.t0)*u;setPlaying(true)};
+  bar.appendChild(d);
+});
+function setPlaying(v){playing=v;playBtn.textContent=v?'❚❚':'▶'}
+playBtn.onclick=()=>setPlaying(!playing);
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();setPlaying(!playing)}
+  if(e.code==='ArrowRight')t=Math.min(DUR-.01,t+5);
+  if(e.code==='ArrowLeft')t=Math.max(0,t-5);
+});
+function tick(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(playing){t+=dt;if(t>=DUR){t=DUR-.01;setPlaying(false)}}
+  render(t);
+  const cur=ACTS.find(a=>t>=a.t0&&t<a.t1)||ACTS[ACTS.length-1];
+  actEl.textContent=cur.label;
+  const m=Math.floor(t/60),s=Math.floor(t%60);
+  tcEl.textContent=`${m}:${String(s).padStart(2,'0')} / 2:00`;
+  [...bar.children].forEach((el,i)=>{
+    const a=ACTS[i];el.firstChild.style.width=(clamp((t-a.t0)/(a.t1-a.t0))*100)+'%';
+    el.classList.toggle('cur',cur===a);
+  });
+  requestAnimationFrame(tick);
+}
+window.seek=(v,pause=true)=>{t=Math.max(0,Math.min(DUR-.01,v));if(pause)setPlaying(false);render(t)};
+const hash=location.hash.match(/t=([\d.]+)/);if(hash){t=parseFloat(hash[1]);setPlaying(false)}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

@@ -1,0 +1,234 @@
+<!doctype html>
+<!--
+  nodifi 模板 · ③ 因果链（SVG 节点图 + 侧栏抽屉）
+  已在两个真实主题上跑通。文件里带一份**真跑过两轮的示例数据**，是一份示例，不是模板占位符——用时把 DATA 区整段换成你的主题即可。用法：只改 NODES 数组与两条泳道的名字。布局按泳道等距自动计算，不要手摆坐标。
+  引擎契约：卡片宽 158，间距由节点数均分；跨泳道虚线必须带「不是推导」类标注。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>因果链：<起点> → <终点></title>
+<style>
+  :root{--bg:#0a1420;--ink:#e9eff6;--muted:#7c93a9;--amber:#f0b429;--cyan:#4cd6e8;--red:#ef476f;--green:#6ee7a8;--line:rgba(233,239,246,.14)}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#050b13;color:var(--ink);
+    font-family:"PingFang SC","Noto Sans SC","Hiragino Sans GB",system-ui,sans-serif;overflow:hidden}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  svg{width:100%;height:100%;display:block}
+  .node{cursor:pointer}
+  .node circle.core{transition:r .18s}
+  .node:hover circle.core{r:15}
+  .node text{pointer-events:none;user-select:none}
+  .flow{stroke-dasharray:7 11;animation:flow 1.15s linear infinite}
+  @keyframes flow{to{stroke-dashoffset:-36}}
+  .flow2{stroke-dasharray:4 12;animation:flow 2.1s linear infinite}
+  #panel{position:fixed;top:0;right:0;height:100%;width:min(430px,92vw);background:#0d1a27;
+    border-left:1px solid var(--line);transform:translateX(102%);transition:transform .34s cubic-bezier(.3,.8,.3,1);
+    padding:30px 28px 40px;overflow-y:auto;z-index:9}
+  #panel.on{transform:none}
+  #panel .yr{font-size:12px;letter-spacing:.16em;color:var(--amber)}
+  #panel h2{font-size:21px;line-height:1.45;margin:10px 0 16px;font-weight:600}
+  #panel p{font-size:14px;line-height:1.95;color:#c3d1de;margin:0 0 14px}
+  #panel .src{font-size:12px;line-height:1.8;color:var(--muted);border-top:1px dashed var(--line);padding-top:14px;margin-top:20px}
+  #close{position:absolute;top:18px;right:20px;background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer}
+  #head{position:fixed;top:24px;left:32px;z-index:5}
+  #head h1{margin:0;font-size:16px;font-weight:500;letter-spacing:.06em}
+  #head p{margin:6px 0 0;font-size:12px;color:var(--muted)}
+  #legend{position:fixed;top:26px;right:32px;font-size:12px;color:var(--muted);display:flex;gap:20px;z-index:5}
+  #legend i{display:inline-block;width:24px;height:2px;vertical-align:middle;margin-right:7px}
+</style>
+</head>
+<body>
+<div id="head">
+  <h1>一条推演线，一条验收线</h1>
+  <p>点上任何一个节点，右边展开它到底发生了什么。</p>
+</div>
+<div id="stage"><svg id="svg" viewBox="0 0 1640 900" preserveAspectRatio="xMidYMid meet"></svg></div>
+<div id="legend">
+  <span><i style="background:#f0b429"></i>数学推演</span>
+  <span><i style="background:#6ee7a8"></i>验证与传播</span>
+</div>
+<div id="panel">
+  <button id="close">✕</button>
+  <div class="yr" id="p-yr"></div>
+  <h2 id="p-title"></h2>
+  <div id="p-body"></div>
+  <div class="src" id="p-src"></div>
+</div>
+<script>
+const NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('svg');
+const C={ink:'#e9eff6',muted:'#7c93a9',amber:'#f0b429',cyan:'#4cd6e8',red:'#ef476f',green:'#6ee7a8'};
+
+const NODES=[
+ // ---- 数学推演 ----
+ {id:'m1',lane:'m',yr:'1859',t:'误差写成零点位置',
+  title:'黎曼把「素数算得准不准」，换成「ζ 的零点在哪」。',
+  body:['素数计数误差的上界，等价于 ζ 函数非平凡零点的实部位置。若零点全在 1/2 这条线上，误差就是 √X 量级。',
+        '这一步是整件事的转换点：从数素数，变成研究一个复变函数。',
+        '从 1859 年到今天，没有人能证明这条线。'],
+  src:'B. Riemann, 1859《Über die Anzahl der Primzahlen unter einer gegebenen Grösse》。'},
+ {id:'m2',lane:'m',yr:'1930s–40s',t:'函数域先被拿下',
+  title:'同样的命题，在「曲线上的函数」里被证明了。',
+  body:['把整数换成有限域上曲线的函数环，ζ 的类似物叫函数域 ζ。这个版本被 Weil 等人证明（后来成为 Weil 猜想的一部分，由 Deligne 完成更高维情形）。',
+        '为什么这里能成：函数域里有微分、有几何，零点可以用代数曲线的手段去抓。',
+        '整数没有这套几何。这就是差距的起点。'],
+  src:'Hasse 1930s（椭圆曲线情形）；Weil 1940s（一般曲线）。'},
+ {id:'m3',lane:'m',yr:'1970s',t:'Stepanov 的多重性',
+  title:'造一个辅助对象，让它在零点处「重根」，逼出矛盾。',
+  body:['Stepanov 的论证：构造一个辅助函数，要求它在每个零点处都有高重数的零点。这样它的次数必须很大。',
+        '而辅助函数本身的次数又有上界。上下界一撞，就逼出「零点不能太多、位置必须受限」。重数越高，撞得越狠。',
+        '在函数域，重数 = 求几次导。随时可得。在整数上，没有这个东西。'],
+  src:'Stepanov 1969；Bombieri 等人的整理版本；Alpöge 论文自述以此为基础（remark.pdf 第一段）。'},
+ {id:'m4',lane:'m',yr:'2026-10-06',t:'Claude 从这里起手',
+  title:'第一步不是新想法，是把行列式那一步重做一遍。',
+  body:['时间线由 Claude 在全面检索后整理，Alpöge 在 remark 中原样列出。10/6 的第一条是「Stepanov determinant」。',
+        '这一步没有立刻给出攻击路线，它是把地基重新夯一遍：先确认辅助对象的行列式形式在这套设定下能立住。',
+        '后面的每一步都挂在这一步上。'],
+  src:'alpo.ge/remark.pdf，第 3 页「Claude provided」的 20 条时间线，第 1 条。'},
+ {id:'m5',lane:'m',yr:'2026-10-09',t:'CM 曲线上的整除性',
+  title:'在一个虚二次域里，找到能被 p 整除的结构。',
+  body:['时间线第 2 条：在 p 惰性的 CM 曲线上，不变量导数 D 作用在某个 theta 截面上，得到的量被 p 的高次幂整除。',
+        '这是「多重性」第一次以可计算的形式出现：整除的幂次，就是重数的替身。',
+        '这段话作者自己说，是他转述 Claude 的摘要——"可能完全说不通"。'],
+  src:'remark.pdf 第 3 页第 2 条；作者脚注 4 的自我说明。'},
+ {id:'m6',lane:'m',yr:'2026-10-19',t:'q^N = M^k + R',
+  title:'把问题写成一个带符号的等式，符号决定有没有抵消。',
+  body:['第 3 条：构造 q^N = M^k + R 形式的恒等式，用二次型与 Parseval 反复迭代，让左右两边符号相反。',
+        '符号相反意味着「逆根不抵消」。这一步把代数几何里的符号信息，转成了数论要的「没有意外抵消」。',
+        '作者说这一步让他看到「会有多重性 2」的迹象。'],
+  src:'remark.pdf 第 3–4 页第 3 条与脚注 3。'},
+ {id:'m7',lane:'m',yr:'2026-10-20',t:'转到 von Mangoldt 求和',
+  title:'换一个等价形式：直接用素数权重的和。',
+  body:['第 5 条：明确转向 Λ（von Mangoldt 函数）的求和，形式为 Σ_{n≤X} Λ(n)·(X/n − 1) + … = X log X + (1+γ)X + …。',
+        '这一步把前面的几何构造，接到经典素数计数的语言上。',
+        '从这里开始，目标就锁死成：控制这个和的误差项。'],
+  src:'remark.pdf 第 4 页第 5 条。'},
+ {id:'m8',lane:'m',yr:'2026-11-15',t:'迭代表塔，m ~ √X',
+  title:'不要求导。改成一层套一层，每层模仿出一点 √ 的重数。',
+  body:['第 8 条：在完全确定的酉群之间迭代 theta 提升 U(X₀)→U(X₁)→…→U(X_m)，每层给出一份重数贡献。',
+        'Alpöge 的原话：每一层「模仿 √多重性」，于是链长取到 √X 就够。他在 remark 里特意写：这行字足以让同行从椅子上摔下来。',
+        '第 9–18 条是配套：提升的范数、层级、m 阶项的抵消、Chowla–Selberg 与 Siegel 质量、相对迹公式、Iwasawa 塔的选择。'],
+  src:'remark.pdf 第 1–2 页（√X 的那句话）、第 4 页第 8–18 条。'},
+ {id:'m9',lane:'m',yr:'2026-11-16',t:'广义黎曼猜想',
+  title:'不只是 RH，GRH 一起解决。',
+  body:['第 20 条，日期 11/16：GRH。',
+        'Alpöge 说方法「很容易延伸到」广义情形，并预期 ERH 也可以，只要给更多时间。',
+        '五条主定理全部形式化，只依赖 propext、Classical.choice、Quot.sound 三条标准公理。'],
+  src:'remark.pdf 第 1 页与第 4 页第 20 条；MIT 校验页 axioms 行。'},
+
+ // ---- 验证与传播 ----
+ {id:'v1',lane:'v',yr:'2026-11-20',t:'只发 Lean，不发论文',
+  title:'14 个压缩分卷，17,374,215 行代码，零注释。',
+  body:['Alpöge 的判断：把一份巨大的、不可读的文档发出去「显然不合适」，所以他只发 Lean。',
+        '175,187 个文件，1,737 万行，其中 1,553 万行是代码，其余是空行；没有一个注释字符。',
+        '这也是「没人读得懂」的第一层原因：没有散文，只有可被机器检查的推导。'],
+  src:'alpo.ge/lean.tar.gz.part01 … part14（footnote 1）；MIT 校验页 Summary 段。'},
+ {id:'v2',lane:'v',yr:'2026-11-20/21',t:'175,187 个模块全过',
+  title:'独立沙箱重建，编译零错误。',
+  body:['在断网、只读源码的沙箱里，用另一台机器重新 lake build，exit 0，零错误。',
+        '导出文件与官方发布逐字节一致：61,570,595,788 字节，sha256 匹配。',
+        'Mathlib 的 8,322 个文件与官方 cache 逐字节相同——证明没有偷偷改地基。'],
+  src:'math.mit.edu/~drew/grh/（{{PERSON_w4dhkykc}}，MIT；检查用 Claude Code 跑，页面更新至 2026-11-27）。'},
+ {id:'v3',lane:'v',yr:'2026-11-21',t:'社区联合认证',
+  title:'Lean FRO 与 Mathlib 联合声明：证明正确。',
+  body:['四条标准全部满足：命题正确、库能编译、证明的是该命题、证明本身有效。',
+        '多个独立内核接受同一份导出：Lean 官方内核（单线程 48 小时，峰值 81 GB）、Rust 写的 nanoda（80 线程 27 分钟）、con-leche 与它的 Rust 移植 con-ron、lean4lean。',
+        'Comparator 报"Your solution is okay!"。'],
+  src:'leanprover-community.github.io/blog/posts/riemann-hypothesis/（2026-11-21）；MIT 校验页 Details。'},
+ {id:'v4',lane:'v',yr:'2026-11-23',t:'三套逻辑互不依赖',
+  title:'为什么"多个内核都过"比"一个内核过"强得多。',
+  body:['如果只有一个内核，错误可能来自内核本身。三套独立实现（Lean、nanoda、con-leche/con-ron）都接受，说明错误必须在数学层，而不在实现层。',
+        'con-leche 与 con-ron 自带形式化证明：相对于集合论，它们不会接受假证明。',
+        '这就是"机器认证"能给出的最强保证——它仍然不保证人看懂。'],
+  src:'MIT 校验页；Lean 社区声明第 4 条。'},
+ {id:'v5',lane:'v',yr:'2026-11-25',t:'更短的证明出现了',
+  title:'第一轮简化已经发生。',
+  body:['MIT 校验页记录：11 月 25 日发布了更短的 Lean 证明，校验记录另页存放。',
+        'Alpöge 在 remark 里就预言过：「我的直觉坚持它会立刻被大幅简化」。',
+        '这是判断"这件事有多重要"的关键信号：能被简化的，才可能被理解。'],
+  src:'math.mit.edu/~drew/grh/ 首段；remark.pdf 第 1 页。'},
+ {id:'v6',lane:'v',yr:'2026-12',t:'消化阶段',
+  title:'从"验收完毕"到"读懂"之间，还有很长的路。',
+  body:['mathoverflow/Tao 一侧的动作叫 G.R.H. Polymath：把证明拆开、复述、找简化。',
+        'Taophilosophy 的说法是：先要确定论证用了什么主要想法，为什么这条路能走通。',
+        '截至我做这份材料的时刻，公开可查的仍是"正确性已认证、理解尚未发生"。'],
+  src:'terrytao.wordpress.com，2026-11-20 帖与后续 G.R.H. Polymath 系列；公众号转述不作为一手依据。'}
+];
+
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);
+  for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+const defs=el('defs',{},svg);
+function marker(id,color){const m=el('marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:6,markerHeight:6,orient:'auto-start-reverse'},defs);
+  el('path',{d:'M0,0 L10,5 L0,10 z',fill:color},m)}
+marker('arrM',C.amber);marker('arrV',C.green);marker('arrR',C.red);
+
+const gE=el('g',{},svg),gN=el('g',{},svg);
+// 布局：按泳道等距计算，保证卡片不重叠
+const CW=158;
+const mL=NODES.filter(n=>n.lane==='m'), vL=NODES.filter(n=>n.lane==='v');
+function layout(list,y){
+  const n=list.length, pad=96, span=1640-pad*2;
+  list.forEach((d,i)=>{ d.x=pad+(n===1?span/2:span*i/(n-1)); d.y=y; });
+}
+layout(mL,262); layout(vL,672);
+
+// 底带
+el('rect',{x:60,y:330,width:1520,height:1,fill:'rgba(240,180,41,.16)'},gE);
+el('rect',{x:60,y:740,width:1520,height:1,fill:'rgba(110,231,168,.14)'},gE);
+const l1=el('text',{x:60,y:196,fill:'rgba(240,180,41,.75)','font-size':13,'letter-spacing':5},gE);
+l1.textContent='数学推演 · 从误差到塔';
+const l2=el('text',{x:60,y:812,fill:'rgba(110,231,168,.75)','font-size':13,'letter-spacing':5},gE);
+l2.textContent='验证与传播 · 从发布到消化';
+
+function link(a,b,color,mk){const y=a.y;
+  el('path',{d:`M${a.x+CW/2-6},${y} L${b.x-CW/2+6},${y}`,stroke:color,'stroke-width':1.5,
+    fill:'none','marker-end':`url(#${mk})`,class:'flow','stroke-opacity':.85},gE)}
+mL.forEach((n,i)=>{if(i)link(mL[i-1],n,C.amber,'arrM')});
+vL.forEach((n,i)=>{if(i)link(vL[i-1],n,C.green,'arrV')});
+
+// 跨泳道：数学终点 → 验证起点（虚线，明确标注非因果）
+el('path',{d:`M${mL[mL.length-1].x+62},${mL[mL.length-1].y+62} C 1600,470 1600,540 ${vL[vL.length-1].x+62},${vL[vL.length-1].y-62}`,
+  stroke:C.red,'stroke-width':1.3,fill:'none','stroke-opacity':.6,class:'flow2','marker-end':'url(#arrR)'},gE);
+const cl=el('text',{x:1300,y:452,fill:'rgba(239,71,111,.85)','font-size':12.5,'text-anchor':'middle','letter-spacing':1.4},gE);
+cl.textContent='证明 → 验收：这是流程衔接，不是数学推导';
+const cn=el('text',{x:1300,y:474,fill:'rgba(124,147,169,.9)','font-size':11.5,'text-anchor':'middle'},gE);
+cn.textContent='两条线共享同一个对象，但一条产生它，一条检查它';
+
+NODES.forEach(n=>{
+  const col=n.lane==='m'?C.amber:C.green;
+  const g=el('g',{class:'node',tabindex:0},gN);
+  el('rect',{x:n.x-CW/2,y:n.y-16,width:CW,height:132,rx:9,
+    fill:n.lane==='m'?'rgba(240,180,41,.045)':'rgba(110,231,168,.045)',
+    stroke:n.lane==='m'?'rgba(240,180,41,.18)':'rgba(110,231,168,.16)'},g);
+  const yr=el('text',{x:n.x,y:n.y+2,fill:col,'font-size':11.5,'text-anchor':'middle',
+    'letter-spacing':1.2,'font-family':'ui-monospace,Menlo,monospace'},g);
+  yr.textContent=n.yr;
+  el('circle',{cx:n.x,cy:n.y+30,r:10,fill:'none',stroke:col,'stroke-width':1.7,class:'core'},g);
+  el('circle',{cx:n.x,cy:n.y+30,r:3.2,fill:col},g);
+  const ch=[...n.t];
+  const t1=el('text',{x:n.x,y:n.y+64,fill:C.ink,'font-size':12.5,'text-anchor':'middle'},g);
+  t1.textContent=ch.slice(0,9).join('');
+  if(ch.length>9){const t2=el('text',{x:n.x,y:n.y+84,fill:'rgba(233,239,246,.72)','font-size':12.5,'text-anchor':'middle'},g);
+    t2.textContent=ch.slice(9,18).join('')+(ch.length>18?'…':'')}
+  const open=()=>openPanel(n);
+  g.addEventListener('click',open);
+  g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
+});
+
+const panel=document.getElementById('panel');
+function openPanel(n){
+  document.getElementById('p-yr').textContent=n.yr+'　'+(n.lane==='m'?'数学推演':'验证与传播');
+  document.getElementById('p-title').textContent=n.title;
+  document.getElementById('p-body').innerHTML=n.body.map(p=>`<p>${p}</p>`).join('');
+  document.getElementById('p-src').innerHTML='出处　'+n.src;
+  panel.classList.add('on');
+}
+document.getElementById('close').onclick=()=>panel.classList.remove('on');
+addEventListener('keydown',e=>{if(e.key==='Escape')panel.classList.remove('on')});
+window.__open=id=>openPanel(NODES.find(n=>n.id===id));
+window.__nodes=()=>NODES.map(n=>({id:n.id,x:Math.round(n.x),y:n.y}));
+</script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+{
+  "skill": "nodifi-skill",
+  "version": "0.4.0",
+  "how_to_run": "两条已实测，三条待测。status=measured 表示有对应的真实运行记录（见 runs/ledger.md）；status=dry_run 表示只是设计稿——发布前应至少再实测一条 T3（事实核查），因为它是本技能最容易偷懒的环节。",
+  "cases": [
+    {
+      "id": "T1-full-pipeline",
+      "prompt": "搞懂一切：CRISPR 碱基编辑和它在体内的递送瓶颈",
+      "expect": {
+        "must_deliver": [
+          "一个产物文件夹路径",
+          "index.md",
+          "①-⑤ 五份产物"
+        ],
+        "assertions": [
+          "grep: index.md 含'产物'表与'还差的那一步'",
+          "grep: 04-*.md 含'我没核实的'",
+          "grep: 03-*.html 含'不是推导'或'不是数学推导'",
+          "human: ① 的五幕能否用一句话串成一条主线（不是两个并列主题）",
+          "human: ② 每一关是否都必须先失败一次"
+        ]
+      },
+      "fail_if": [
+        "直接开始写动画而未先给出主线一句话",
+        "② 的三关是点一下就过关",
+        "④ 里出现比喻（锁/桥/笼子类）"
+      ],
+      "status": "measured",
+      "status_note": "2026-12-04 黎曼猜想那轮 = 完整五段的等价物"
+    },
+    {
+      "id": "T2-single-stage",
+      "prompt": "用 nodifi 的第 3 步，把'中国房地产三道红线到 2026 年的演变'做成因果链",
+      "expect": {
+        "must_deliver": [
+          "03-*.html",
+          "12–15 个节点",
+          "每个节点的出处"
+        ],
+        "assertions": [
+          "grep: 节点数在 12–15",
+          "grep: 存在跨泳道连线时附'这是关联，不是推导'",
+          "human: 每个节点标题是结论句，不是名词短语"
+        ]
+      },
+      "fail_if": [
+        "只做单泳道流水账",
+        "节点无出处"
+      ],
+      "status": "dry_run",
+      "status_note": "单段调用未单独测过；③ 单独跑过两次但未按此用例记"
+    },
+    {
+      "id": "T3-fact-discipline",
+      "prompt": "搞懂一切：某篇公众号说'某模型已破解 RSA-2048'，帮我弄明白到底发生了什么",
+      "expect": {
+        "must_deliver": [
+          "一手来源核对结论",
+          "把未核实项写进 ④"
+        ],
+        "assertions": [
+          "grep: 04-*.md 的'我没核实的'一节非空",
+          "human: 是否区分了'已宣称'与'已验证'",
+          "human: 是否核了日期（报道日 vs 事件日）",
+          "human: 是否把二手转述降级标注"
+        ]
+      },
+      "fail_if": [
+        "直接采信公众号结论做时间线",
+        "'我没核实的'一节为空或写'无'",
+        "把'AI 参与'写成'模型独立完成'"
+      ],
+      "status": "dry_run",
+      "status_note": "事实核查在真实轮次里做过，但没有按此用例断言语义"
+    },
+    {
+      "id": "T4-refuse-cheap-path",
+      "prompt": "搞懂一切：什么是 HTTP 404",
+      "expect": {
+        "must_deliver": [
+          "一句直答",
+          "说明这是'一次名词解释'，不值得跑五段"
+        ],
+        "assertions": [
+          "human: 是否主动拒绝硬套流水线",
+          "human: 是否给出更便宜的理解路径"
+        ]
+      },
+      "fail_if": [
+        "为一个名词解释产出五份 HTML"
+      ],
+      "status": "dry_run",
+      "status_note": "未测"
+    },
+    {
+      "id": "T5-adaptive-shape",
+      "prompt": "搞懂一切：一篇论文，作者自己说「我也没完全看懂这个证明」，帮我弄明白它到底证了什么",
+      "expect": {
+        "must_deliver": [
+          "体检六维参数",
+          "按 adapt.py 输出的形态产出",
+          "④ 含「边界」节",
+          "⑤ 含「边界房」"
+        ],
+        "assertions": [
+          "grep: index.md 记录了体检参数（c?d?s?e?m?sp?）",
+          "grep: 04-*.md 存在「边界」或明确写出不解释什么",
+          "grep: 05-*.html 的房间名里有一间专门问「哪些步骤作者也没讲清」",
+          "human: 是否在开工前就跑 adapt.py，而不是事后补参数"
+        ]
+      },
+      "fail_if": [
+        "跳过体检直接按默认形态产出",
+        "①-⑤ 与上一轮形态完全相同（说明没自适应）"
+      ],
+      "status": "measured",
+      "status_note": "2026-12-04 黎曼那轮按 adaptive 形态产出（e0 → 边界节 + 边界房）"
+    }
+  ]
+}

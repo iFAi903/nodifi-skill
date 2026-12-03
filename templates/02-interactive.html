@@ -1,0 +1,361 @@
+<!doctype html>
+<!--
+  nodifi 模板 · ② 交互实验（状态机 + 双画布）
+  已在两个真实主题上跑通。文件里带一份**真跑过两轮的示例数据**，是一份示例，不是模板占位符——用时把 DATA 区整段换成你的主题即可。用法：改三个 L 段的文案与判定，保留 __state() 与「先错后对」的闸门结构。
+  引擎契约：__state() 必须暴露所有 done 标志；每个关卡必须有 fail 路径。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三关：<机制一> / <机制二> / <机制三></title>
+<style>
+  :root{--bg:#0a1420;--ink:#e9eff6;--muted:#7c93a9;--amber:#f0b429;--cyan:#4cd6e8;--red:#ef476f;--green:#6ee7a8;--line:rgba(233,239,246,.14)}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:#050b13;color:var(--ink);
+    font-family:"PingFang SC","Noto Sans SC","Hiragino Sans GB",system-ui,sans-serif}
+  body{display:flex;justify-content:center;padding:22px}
+  #app{width:min(1180px,100%)}
+  header{display:flex;align-items:baseline;gap:16px;margin-bottom:6px}
+  h1{font-size:19px;margin:0;letter-spacing:.04em;font-weight:600}
+  #dots{display:flex;gap:8px;margin-left:auto}
+  .d{width:34px;height:4px;border-radius:2px;background:var(--line)}
+  .d.on{background:var(--amber)}
+  #sub{color:var(--muted);font-size:13px;letter-spacing:.03em;margin-bottom:14px}
+  .panel{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+  canvas{display:block;width:100%;height:auto}
+  .cols{display:grid;grid-template-columns:1.5fr .9fr;gap:16px}
+  @media(max-width:880px){.cols{grid-template-columns:1fr}}
+  .card{border:1px solid var(--line);border-radius:12px;padding:16px 16px 18px;background:rgba(10,20,32,.72)}
+  .card h2{font-size:14px;margin:0 0 10px;letter-spacing:.06em;color:var(--amber);font-weight:600}
+  .kv{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;
+    border-bottom:1px dashed var(--line);font-size:14px}
+  .kv:last-child{border-bottom:0}
+  .kv b{font-weight:500;color:var(--muted)}
+  .kv span{font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:#f0b429;margin:12px 0 4px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:13px;padding:9px 16px;border-radius:8px;cursor:pointer;
+    border:1px solid rgba(233,239,246,.28);background:transparent;color:var(--ink);letter-spacing:.03em}
+  button:hover:not(:disabled){border-color:var(--ink)}
+  button.primary{background:var(--amber);border-color:var(--amber);color:#12100a;font-weight:600}
+  button:disabled{opacity:.3;cursor:not-allowed}
+  .hint{font-size:13px;color:var(--muted);line-height:1.8;margin-top:12px}
+  .hint b{color:var(--ink);font-weight:500}
+  #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);opacity:0;
+    background:#131f2e;border:1px solid var(--line);border-radius:10px;padding:12px 20px;font-size:14px;
+    transition:.28s;pointer-events:none;max-width:min(760px,92vw);line-height:1.65}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>亲手摸一遍：<三个机制></h1>
+    <div id="dots"><div class="d"></div><div class="d"></div><div class="d"></div></div>
+  </header>
+  <div id="sub">三关。每关都先让你用错的办法撞一次。<span style="color:#7c93a9">（三关都是<b style="color:#e9eff6">量级示意</b>：真实证明里的代数结构、常数与前提在此做了简化，只保留形状。）</span></div>
+
+  <!-- L1 -->
+  <section id="L1">
+    <div class="cols">
+      <div class="panel"><canvas id="c1" width="1400" height="880"></canvas></div>
+      <div>
+        <div class="card">
+          <h2>先猜一个数</h2>
+          <div class="hint" style="margin-top:0">数到 X 为止，实际素数个数与估算的差，随 X 变大时大概长成什么量级？</div>
+          <div class="row" style="margin-top:12px;flex-direction:column;align-items:stretch">
+            <button data-g="a">跟 X 一样大（同量级）</button>
+            <button data-g="b">大约是 X 的十分之一</button>
+            <button data-g="c">大约是 √X 量级</button>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h2>看它长什么样</h2>
+          <input id="s1" type="range" min="1000" max="1000000" step="1000" value="5000">
+          <div class="kv"><b>X</b><span id="xval">5,000</span></div>
+          <div class="kv"><b>实际差距</b><span id="gap">—</span></div>
+          <div class="kv"><b>√X</b><span id="sq">—</span></div>
+          <div class="hint" id="h1">先把上面猜完。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- L2 -->
+  <section id="L2" style="display:none">
+    <div class="cols">
+      <div class="panel"><canvas id="c2" width="1400" height="880"></canvas></div>
+      <div>
+        <div class="card">
+          <h2>让它在零点处「重根」</h2>
+          <div class="hint" style="margin-top:0">重数越高，能被逼出的下界越高。拖动滑块，看零点的圈数变多。</div>
+          <input id="s2" type="range" min="1" max="6" step="1" value="1">
+          <div class="kv"><b>当前重数 m</b><span id="mval">1</span></div>
+          <div class="row" style="margin-top:10px">
+            <button id="b2a" class="primary">求一次导</button>
+            <button id="b2b">切换到整数域</button>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h2>墙</h2>
+          <div class="kv"><b>当前场景</b><span id="scene2">函数域</span></div>
+          <div class="kv"><b>可用的工具</b><span id="tool2">求导</span></div>
+          <div class="hint" id="h2">试试在整数域里求一次导。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- L3 -->
+  <section id="L3" style="display:none">
+    <div class="cols">
+      <div class="panel"><canvas id="c3" width="1400" height="880"></canvas></div>
+      <div>
+        <div class="card">
+          <h2>把重数堆够</h2>
+          <div class="hint" style="margin-top:0">目标是堆到 <b>10⁶</b> 的重数。先用老办法：每层给 1。</div>
+          <input id="s3" type="range" min="1" max="2000" step="1" value="100">
+          <div class="kv"><b>塔的层数 m</b><span id="m3">100</span></div>
+          <div class="kv"><b>当前策略</b><span id="mode3">每层给 1</span></div>
+          <div class="kv"><b>累计重数</b><span id="acc3">—</span></div>
+          <div class="row" style="margin-top:10px">
+            <button id="b3a" class="primary">按这个层数堆一次</button>
+            <button id="b3b">切换成「每层模仿 √」</button>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h2>需要多少层</h2>
+          <div class="hint" id="h3">每层只给 1，要堆到 10⁶ —— 那就是一百万层。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<div id="toast"></div>
+
+<script>
+const C={bg:'#0a1420',ink:'#e9eff6',muted:'#7c93a9',amber:'#f0b429',cyan:'#4cd6e8',red:'#ef476f',green:'#6ee7a8',line:'rgba(233,239,246,.14)'};
+const DPR=Math.min(window.devicePixelRatio||1,2);
+function setup(cv){const w=+cv.getAttribute('width'),h=+cv.getAttribute('height');
+  cv.width=w*DPR;cv.height=h*DPR;cv.style.aspectRatio=w+'/'+h;
+  const c=cv.getContext('2d');c.scale(DPR,DPR);return {c,w,h}}
+function txt(c,s,x,y,o={}){const {size=22,color=C.ink,align='left',weight=400,mono=false,ls=0,alpha=1}=o;
+  c.save();c.globalAlpha*=alpha;c.fillStyle=color;
+  c.font=`${weight} ${size}px ${mono?'ui-monospace,Menlo,monospace':'"PingFang SC","Noto Sans SC",system-ui,sans-serif'}`;
+  c.textAlign=align;c.textBaseline='middle';
+  if(!ls)c.fillText(s,x,y);else{const ch=[...s];let tot=0;ch.forEach(k=>tot+=c.measureText(k).width+ls);tot-=ls;
+    let cx=align==='left'?x:align==='right'?x-tot:x-tot/2;c.textAlign='left';
+    ch.forEach(k=>{c.fillText(k,cx,y);cx+=c.measureText(k).width+ls})}
+  c.restore()}
+function ln(c,x1,y1,x2,y2,col,w=1,dash=null,al=1){c.save();c.globalAlpha*=al;c.strokeStyle=col;c.lineWidth=w;
+  if(dash)c.setLineDash(dash);c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();c.restore()}
+function bgc(c,w,h){c.fillStyle=C.bg;c.fillRect(0,0,w,h);
+  c.save();c.strokeStyle='rgba(233,239,246,.05)';c.lineWidth=1;
+  for(let x=0;x<w;x+=70){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}
+  for(let y=0;y<h;y+=70){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}c.restore()}
+function toast(m,ms=5200){const el=document.getElementById('toast');el.innerHTML=m;el.classList.add('on');
+  clearTimeout(window.__tt);window.__tt=setTimeout(()=>el.classList.remove('on'),ms)}
+
+/* ---------- L1 ---------- */
+const L1=setup(document.getElementById('c1'));
+let guess=null,X=5000;
+function gapOf(x){ // 误差上界的量级示意：√x·log x。真实常数与分布此处简化。
+  return Math.sqrt(x)*Math.log10(x);
+}
+function draw1(){
+  const {c,w,h}=L1;bgc(c,w,h);
+  const ox=120,oy=700,W2=1160,H2=430;
+  ln(c,ox,oy,ox+W2,oy,'rgba(233,239,246,.22)',1,null,1);
+  ln(c,ox,oy,ox,oy-H2,'rgba(233,239,246,.22)',1,null,1);
+  txt(c,'X →',ox+W2,oy+42,{size:14,color:C.muted,align:'right'});
+  txt(c,'素数个数',ox-10,oy-H2,{size:14,color:C.muted,align:'right'});
+  // 曲线
+  c.save();c.strokeStyle=C.amber;c.lineWidth=2.4;c.beginPath();
+  for(let i=0;i<=200;i++){const u=i/200;const xx=ox+W2*u;const yy=oy-H2*0.86*Math.pow(u,.5);
+    i?c.lineTo(xx,yy):c.moveTo(xx,yy)}
+  c.stroke();c.restore();
+  txt(c,'π(X)',ox+W2*0.72,oy-H2*0.86*Math.pow(.72,.5)-24,{size:14,color:C.amber});
+  // 误差带
+  c.save();c.globalAlpha=.55;c.fillStyle='rgba(239,71,111,.16)';
+  for(let i=0;i<=120;i++){const u=i/120;const xx=ox+W2*u;const base=oy-H2*0.86*Math.sqrt(u);
+    const band=26*Math.sqrt(u)+6;c.fillRect(xx-3,base-band,6,band*2)}
+  c.restore();
+  txt(c,'黎曼猜想允许的误差带：√X 量级',ox+W2*0.34,oy-H2*0.86*Math.pow(.34,.5)-70,{size:15,color:C.red});
+  // 当前 X
+  const u=(X-1000)/999000;
+  const xx=ox+W2*u, yy=oy-H2*0.86*Math.sqrt(u);
+  c.save();c.fillStyle=C.cyan;c.beginPath();c.arc(xx,yy,6,0,7);c.fill();c.restore();
+  txt(c,'X = '+X.toLocaleString(),xx+14,yy-18,{size:14,color:C.cyan,mono:true});
+}
+function upd1(){
+  document.getElementById('xval').textContent=X.toLocaleString();
+  document.getElementById('sq').textContent=Math.round(Math.sqrt(X));
+  document.getElementById('gap').textContent='≈ '+Math.round(gapOf(X)).toLocaleString()+'（量级示意）';
+  draw1();
+}
+document.querySelectorAll('#L1 [data-g]').forEach(b=>{
+  b.onclick=()=>{
+    guess=b.dataset.g;
+    if(guess!=='c'){
+      toast('不对。误差远小于 X。<br>如果你猜的是 X 的十分之一，那么 X 翻四倍，误差也翻四倍——事实不是。',6200);
+      document.getElementById('h1').innerHTML='再猜一次。想想「√」这个形状：X 翻四倍，误差只翻一倍。';
+      return;
+    }
+    document.getElementById('dots').children[0].classList.add('on');
+    document.getElementById('h1').innerHTML='对了。黎曼猜想说的就是：<b>误差不超过 √X 量级</b>。这句话到今天仍是猜想。';
+    toast('承重墙找到了：差值的上界是 √X 量级，等价于 ζ 的非平凡零点实部全在 1/2 上。',7000);
+    setTimeout(()=>showLevel(2),2200);
+  };
+});
+document.getElementById('s1').oninput=e=>{X=+e.target.value;upd1()};
+upd1();
+
+/* ---------- L2 ---------- */
+const L2=setup(document.getElementById('c2'));
+let m2=1,scene='field',triedInt=false;
+function draw2(){
+  const {c,w,h}=L2;bgc(c,w,h);
+  const ox=110,oy=560,W2=1180,A2=150;
+  // 曲线
+  c.save();c.strokeStyle=scene==='field'?C.cyan:'rgba(240,180,41,.8)';c.lineWidth=2.4;c.beginPath();
+  for(let i=0;i<=240;i++){const u=i/240;const xx=ox+W2*u;
+    const yy=oy-A2*Math.sin(u*Math.PI*2.4)-22*Math.sin(u*Math.PI*6.1)*(scene==='int'?0.6:1);
+    i?c.lineTo(xx,yy):c.moveTo(xx,yy)}
+  c.stroke();c.restore();
+  txt(c,scene==='field'?'函数域：曲线上的零点':'整数域：没有曲线，只有离散的数',ox,140,
+    {size:17,color:scene==='field'?C.cyan:C.amber});
+  // 零点与重数圈
+  const zs=[.17,.41,.63,.86];
+  zs.forEach(u=>{
+    const xx=ox+W2*u;
+    const yy=oy-A2*Math.sin(u*Math.PI*2.4)-22*Math.sin(u*Math.PI*6.1);
+    for(let k=1;k<=m2;k++){c.save();c.strokeStyle='rgba(240,180,41,'+(.55-.07*k)+')';c.lineWidth=1.4;
+      c.beginPath();c.arc(xx,yy,k*13,0,7);c.stroke();c.restore()}
+    c.save();c.fillStyle=C.amber;c.beginPath();c.arc(xx,yy,4.5,0,7);c.fill();c.restore();
+  });
+  // 整数域：离散点
+  if(scene==='int'){
+    for(let i=0;i<26;i++){
+      const xx=ox+W2*(i/25), yy=oy+30-((i*37)%80);
+      txt(c,String(2+i*7),xx,yy,{size:15,color:'rgba(240,180,41,.7)',align:'center',mono:true});
+    }
+  }
+  txt(c,'每个零点上的圈数 = 重数 m = '+m2,ox,oy+130,{size:15,color:C.muted});
+}
+function upd2(){
+  document.getElementById('mval').textContent=m2;
+  document.getElementById('scene2').textContent=scene==='field'?'函数域':'整数域';
+  document.getElementById('tool2').textContent=scene==='field'?'求导':'无（求导不存在）';
+  document.getElementById('b2b').textContent=scene==='field'?'切换到整数域':'切回函数域';
+  document.getElementById('b2a').disabled=(scene==='int');
+  draw2();
+}
+document.getElementById('s2').oninput=e=>{m2=+e.target.value;upd2()};
+document.getElementById('b2a').onclick=()=>{
+  draw2();
+  if(m2<3){toast('重数只有 '+m2+'。再往上拖：倍数越高，能逼出的次数下界越高。',4600);return}
+  document.getElementById('dots').children[1].classList.add('on');
+  toast('这就是 Stepanov 的全部力气：<b>让辅助对象在零点处重根</b>，重数越高，矛盾越硬。<br>在函数域，重数就是求几次导——随时可得。',7000);
+  setTimeout(()=>showLevel(3),2400);
+};
+document.getElementById('b2b').onclick=()=>{
+  scene = scene==='field'?'int':'field';
+  if(scene==='int'&&!triedInt){
+    triedInt=true;
+    toast('注意看右边的按钮：<b>求导变灰了</b>。<br>整数上没有导数，「重根」这个概念根本不存在。这就是卡了六十年的地方。',7600);
+    document.getElementById('h2').innerHTML='墙就在这里：<b>函数域可以求导，整数域不可以</b>。<br>你要么找到替代品，要么承认这条路走不通。';
+  }
+  upd2();
+};
+upd2();
+
+/* ---------- L3 ---------- */
+const L3=setup(document.getElementById('c3'));
+let m3=100, mode='linear', doneLinearFail=false;
+const TARGET=1e6;
+function draw3(){
+  const {c,w,h}=L3;bgc(c,w,h);
+  const ox=120,oy=700,W2=1180,H2=440;
+  ln(c,ox,oy,ox+W2,oy,'rgba(233,239,246,.2)',1,null,1);
+  ln(c,ox,oy,ox,oy-H2,'rgba(233,239,246,.2)',1,null,1);
+  // 目标线
+  const ty=oy-H2*0.9;
+  ln(c,ox-10,ty,ox+W2,ty,'rgba(239,71,111,.55)',1.4,[7,7],1);
+  txt(c,'要凑够 10⁶',ox-20,ty,{size:13,color:C.red,align:'right'});
+  // 增长曲线
+  const acc = mode==='linear'? m3 : m3*m3;
+  const frac = Math.min(1, acc/TARGET);
+  const px = ox+W2*Math.min(1, m3/2000), py = oy-(H2*0.9)*Math.min(1, frac);
+  c.save();c.strokeStyle=mode==='linear'?'rgba(233,239,246,.45)':C.cyan;c.lineWidth=3;
+  c.beginPath();
+  for(let i=0;i<=160;i++){const u=i/160;const mm=1+u*(m3-1);
+    const a2=mode==='linear'?mm:mm*mm;
+    const xx=ox+W2*((mm-1)/(2000-1))*1.0;
+    const yy=oy-(H2*0.9)*Math.min(1,a2/TARGET);
+    i?c.lineTo(Math.min(xx,ox+W2),yy):c.moveTo(Math.min(xx,ox+W2),yy)}
+  c.stroke();c.restore();
+  c.save();c.fillStyle=mode==='linear'?C.muted:C.cyan;c.beginPath();c.arc(px,py,6,0,7);c.fill();c.restore();
+  txt(c,'累计重数 ≈ '+ (acc>=1e6?(acc/1e6).toFixed(1)+'×10⁶':acc.toLocaleString()),
+    ox+W2*0.55,oy-H2*0.5,{size:18,color:mode==='linear'?C.muted:C.cyan});
+  // 塔示意
+  const bx=1240,by=600,n=Math.min(9,Math.max(2,Math.round(m3/220)));
+  for(let i=0;i<n;i++){
+    const wid=190-i*16, yy=by-i*46;
+    c.save();c.strokeStyle=i===n-1?C.green:C.cyan;c.lineWidth=1.5;c.globalAlpha=.85;
+    c.strokeRect(bx-wid/2,yy-wid*0.34,wid,wid*0.32);c.restore();
+  }
+  txt(c,'塔（示意）',bx,by+50,{size:13,color:C.muted,align:'center'});
+  txt(c,'U(X₀)→…→U(X_m)',bx,by+76,{size:12,color:C.ink,align:'center',mono:true});
+}
+function upd3(){
+  const acc = mode==='linear'? m3 : m3*m3;
+  document.getElementById('m3').textContent=m3;
+  document.getElementById('mode3').textContent=mode==='linear'?'每层给 1':'每层模仿 √（总量 m²）';
+  document.getElementById('acc3').textContent=acc>=1e6?(acc/1e6).toFixed(1)+'×10⁶':acc.toLocaleString();
+  draw3();
+}
+document.getElementById('s3').oninput=e=>{m3=+e.target.value;upd3()};
+document.getElementById('b3a').onclick=()=>{
+  const acc = mode==='linear'? m3 : m3*m3;
+  if(acc < TARGET){
+    if(mode==='linear'){
+      doneLinearFail=true;
+      toast('不够。层数拉到 2000，累计也只有 2,000。<br>要凑到 10⁶，得叠一百万层——这条路走不通。',6800);
+      document.getElementById('h3').innerHTML='每层给 1，就需要 <b>10⁶ 层</b>。做不到。<br>换一个动作：让每层「模仿出一点 √ 的性质」。';
+    }else{
+      toast('还不够，再拖一点。平方增长比线性快，但也要到 m ≈ 1000。',4600);
+    }
+    return;
+  }
+  document.getElementById('dots').children[2].classList.add('on');
+  toast('这就是 Claude 换的那个动作：<b>不要求导，改叠塔</b>。<br>每层模仿一点 √ 的性质，于是 m ≈ √X 层就够——正好是它算出的链长。',8000);
+  setTimeout(()=>{
+    toast('三关通过。你已经摸到了：<b>误差的形状</b>、<b>重数的墙</b>、<b>塔的量级</b>。<br>下一步是把它们串成一条时间线。',6500);
+  },8200);
+};
+document.getElementById('b3b').onclick=()=>{
+  if(!doneLinearFail){toast('先按老办法堆一次。不然你不知道换掉了什么。',4200);return}
+  mode = mode==='linear'?'sqrt':'linear';
+  document.getElementById('h3').innerHTML = mode==='sqrt'
+    ? '现在每层给的不再是 1，而是「√」那一点性质：<b>总量按 m² 涨</b>。<br>把 m 拖到 1000 左右。'
+    : '每层只给 1，要堆到 10⁶ —— 那就是一百万层。';
+  upd3();
+};
+upd3();
+
+/* ---------- shell ---------- */
+function showLevel(n){
+  document.getElementById('L1').style.display=n===1?'':'none';
+  document.getElementById('L2').style.display=n===2?'':'none';
+  document.getElementById('L3').style.display=n===3?'':'none';
+  document.getElementById('sub').textContent={1:'第一关 · 误差有多大',2:'第二关 · 重数从哪来',3:'第三关 · 把重数堆够'}[n];
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+showLevel(1);
+window.__state=()=>({guess,X,m2,scene,triedInt,m3,mode,doneLinearFail,
+  L1:!!document.querySelector('#dots .d.on'),
+  done:[...document.querySelectorAll('#dots .d')].map(d=>d.classList.contains('on'))});
+</script>
+</body>
+</html>
