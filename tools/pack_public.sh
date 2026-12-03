@@ -15,6 +15,7 @@ mkdir -p "$PKG"
 # 1) 只拷发布需要的
 cp "$SRC/SKILL.md" "$SRC/README.md" "$SRC/LICENSE" "$SRC/CHANGELOG.md" "$SRC/test-prompts.json" "$PKG/"
 mkdir -p "$PKG/references" "$PKG/tools" "$PKG/templates"
+cp -R "$SRC/examples" "$PKG/examples"
 for f in "$SRC"/references/*.md; do
   base="$(basename "$f")"
   [ "$base" = "local.md" ] && { echo "跳过私有: references/$base"; continue; }
@@ -39,11 +40,11 @@ if grep -rInE "$PRIVATE" "$PKG" --exclude=pack_public.sh 2>/dev/null ; then
   echo "✘ 私有路径/身份泄漏，已中止。"
   exit 1
 fi
-#    3b 我的复盘主题名：只允许出现在 templates/（那里带一份真跑过的完整示例）
+#    3b 我的复盘主题名：只允许出现在 templates/ 与 examples/（那两处就是公开发布过的案例）
 TOPICS='学习-数学假设的保质期|学习-黎曼猜想与机器证明'
-if grep -rInE "$TOPICS" "$PKG" --exclude-dir=templates --exclude=pack_public.sh 2>/dev/null ; then
+if grep -rInE "$TOPICS" "$PKG" --exclude-dir=templates --exclude-dir=examples --exclude=pack_public.sh 2>/dev/null ; then
   echo
-  echo "✘ 我的复盘主题名出现在 templates/ 之外，已中止。"
+  echo "✘ 我的复盘主题名出现在 templates/ 与 examples/ 之外，已中止。"
   exit 1
 fi
 #    3c templates/ 里的示例必须自带「这是示例」说明
@@ -55,7 +56,8 @@ done
 fail=0
 for need in SKILL.md README.md LICENSE CHANGELOG.md references/adaptive.md references/prompts.md \
             references/build-notes.md tools/adapt.py tools/verify_artifacts.py \
-            templates/01-animation.html templates/04-quiz.html test-prompts.json; do
+            templates/01-animation.html templates/04-quiz.html test-prompts.json \
+            examples/README.md examples/case-1-science-hypotheses/index.md examples/case-2-riemann/index.md; do
   [ -e "$PKG/$need" ] || { echo "✘ 缺 $need"; fail=1; }
 done
 [ -e "$PKG/references/local.md" ] && { echo "✘ 私有文件被拷进去了"; fail=1; }
