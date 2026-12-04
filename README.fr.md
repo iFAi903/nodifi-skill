@@ -212,6 +212,14 @@ Si une porte n'est pas franchie, on ne passe pas à l'étape suivante, et on ne 
 
 ---
 
+<!-- AUTHOR-PROFILE-START
+待填：作者简介（等文案确定后，7 份 README 一次性同步，保持章节数一致）。
+建议结构：
+  一句话身份（你是谁 / 在做什么）
+  一句话动机（为什么写这个技能）
+  两个链接（公众号 / GitHub）
+AUTHOR-PROFILE-END -->
+
 ## Traductions
 
 | Langue | Fichier |
