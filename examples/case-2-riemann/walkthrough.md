@@ -4,7 +4,7 @@
 **体检参数**：`c1 d2 s2 e0 m2 sp2`
 **校验结果**：18 PASS / 0 WARN / 0 FAIL（一次通过——它是照着校验器建的）
 
-> **① 轮廓动画（2 分钟完整版）**：[下载 mp4](https://github.com/iFAi903/nodifi-skill/releases/download/v0.4.2/case-2-animation.mp4)（2.8 MB，1600×900）
+> **① 轮廓动画（2 分钟完整版）**：[下载 mp4](https://github.com/iFAi903/nodifi-skill/releases/latest/download/case-2-animation.mp4)（2.8 MB，1600×900）
 >
 > 下面的 GIF 是前 15 秒。
 

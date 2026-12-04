@@ -10,6 +10,21 @@
 
 ---
 
+## 先看两段成品
+
+这不是宣传片。同一套动画引擎，两个不同主题，各跑 121 秒。**点图看完整视频，点链接看逐步拆解。**
+
+| [案例 1 · 两个科学假设](examples/case-1-science-hypotheses/walkthrough.md) | [案例 2 · 黎曼猜想与机器证明](examples/case-2-riemann/walkthrough.md) |
+|---|---|
+| [![案例 1 动画：两把锁](examples/case-1-science-hypotheses/media/home.gif)](https://github.com/iFAi903/nodifi-skill/releases/latest/download/case-1-animation.mp4) | [![案例 2 动画：误差、多重性、塔](examples/case-2-riemann/media/home.gif)](https://github.com/iFAi903/nodifi-skill/releases/latest/download/case-2-animation.mp4) |
+| 不变子空间反例 ＋ 后量子密码迁移 | 黎曼猜想 ＋ 1737 万行零注释的证明 |
+| **这轮难在哪**：两个主题凭什么放在一起 | **这轮难在哪**：作者自己都说讲不清 |
+| [完整视频 2:01](https://github.com/iFAi903/nodifi-skill/releases/latest/download/case-1-animation.mp4) · [逐步解析](examples/case-1-science-hypotheses/walkthrough.md) | [完整视频 2:01](https://github.com/iFAi903/nodifi-skill/releases/latest/download/case-2-animation.mp4) · [逐步解析](examples/case-2-riemann/walkthrough.md) |
+
+同一个主题走完五段，产出的动画长这样。第一个讲「两把锁并置」，第二个讲「误差 → 多重性 → 塔」。
+
+> **为什么把案例放在最前面**：方法讲得再好，你也得先看见它做出来的东西值不值。看完再往下读，或者直接跳到 [`examples/`](examples/)。
+
 ## 你什么时候需要它
 
 - 你看完一篇 5000 字的文章，合上页面，说不清它到底讲了什么。
@@ -161,9 +176,7 @@ test-prompts.json        回归用例
 
 ---
 
-## 两个真实案例
-
-`examples/` 里有两轮完整运行记录，主题不同、形态也不同：
+## 案例：两种形态，同一套技能
 
 | | 案例 1 | 案例 2 |
 |---|---|---|
@@ -171,11 +184,9 @@ test-prompts.json        回归用例
 | 难点 | 两个主题凭什么放在一起 | 作者自己都说讲不清 |
 | 体检 | `c1 d2 s1 e1 m1 sp2` | `c1 d2 s2 e0 m2 sp2` |
 | 形态差异 | 双泳道（理论/工程） | 双泳道（推演/验收）+ 边界节 + 边界房 |
+| 校验 | 18 PASS / 0 FAIL | 18 PASS / 0 FAIL |
 
-每例都有 `walkthrough.md`：**按五个阶段逐步拆解**，每一段配截帧和图，附 2 分钟完整视频。
-
-- [案例 1 逐步解析](examples/case-1-science-hypotheses/walkthrough.md) · [视频](https://github.com/iFAi903/nodifi-skill/releases/download/v0.4.2/case-1-animation.mp4)
-- [案例 2 逐步解析](examples/case-2-riemann/walkthrough.md) · [视频](https://github.com/iFAi903/nodifi-skill/releases/download/v0.4.2/case-2-animation.mp4)
+每例都有 `walkthrough.md`：按五个阶段逐步拆解，每段配截帧与因果图，写明出口标准。
 
 建议对照读 `index.md` 里的「我对方法的改动」——**那一段才是这套东西的判断力所在。**
 

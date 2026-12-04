@@ -4,7 +4,7 @@
 **体检参数**：`c1 d2 s1 e1 m1 sp2`
 **校验结果**：18 PASS / 0 WARN / 0 FAIL
 
-> **① 轮廓动画（2 分钟完整版）**：[下载 mp4](https://github.com/iFAi903/nodifi-skill/releases/download/v0.4.2/case-1-animation.mp4)（3.4 MB，1600×900）
+> **① 轮廓动画（2 分钟完整版）**：[下载 mp4](https://github.com/iFAi903/nodifi-skill/releases/latest/download/case-1-animation.mp4)（3.4 MB，1600×900）
 >
 > 下面的 GIF 是前 15 秒，方便在页面里直接看个开头。
 

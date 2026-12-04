@@ -32,8 +32,8 @@ media/          teaser.gif（前 15 秒动画）+ act-1..5.png（五幕截帧）
 **先看 `walkthrough.md`。** 它是"按步骤一一说明"的那一份：每一段做什么、为什么这么定、出口标准是什么，配着图和 2 分钟视频。
 
 完整视频在 Release 资产里：
-- [case-1-animation.mp4](https://github.com/iFAi903/nodifi-skill/releases/download/v0.4.2/case-1-animation.mp4)（两个科学假设 · 3.4 MB）
-- [case-2-animation.mp4](https://github.com/iFAi903/nodifi-skill/releases/download/v0.4.2/case-2-animation.mp4)（黎曼猜想 · 2.8 MB）
+- [case-1-animation.mp4](https://github.com/iFAi903/nodifi-skill/releases/latest/download/case-1-animation.mp4)（两个科学假设 · 3.4 MB）
+- [case-2-animation.mp4](https://github.com/iFAi903/nodifi-skill/releases/latest/download/case-2-animation.mp4)（黎曼猜想 · 2.8 MB）
 
 两个视频是同一套动画引擎跑出来的，**看开头 10 分钟就能看出"同一套引擎、两种叙事"是什么感觉。**
 
