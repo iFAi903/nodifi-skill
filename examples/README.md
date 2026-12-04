@@ -21,9 +21,21 @@
 ## 每个案例里有什么
 
 ```
+walkthrough.md  逐步解析：五个阶段各自做了什么、出口标准、配图（附完整视频链接）
 index.md        判断过程：主线、体检参数、对方法的改动、事实核对、边界
 cheatsheet.md   ④ 的成品：ASD-STE100 写法，禁比喻，含「我没核实的」
+media/          teaser.gif（前 15 秒动画）+ act-1..5.png（五幕截帧）+ graph.png（因果图）
 ```
+
+## 先看哪个
+
+**先看 `walkthrough.md`。** 它是"按步骤一一说明"的那一份：每一段做什么、为什么这么定、出口标准是什么，配着图和 2 分钟视频。
+
+完整视频在 Release 资产里：
+- [case-1-animation.mp4](https://github.com/iFAi903/nodifi-skill/releases/download/v0.4.2/case-1-animation.mp4)（两个科学假设 · 3.4 MB）
+- [case-2-animation.mp4](https://github.com/iFAi903/nodifi-skill/releases/download/v0.4.2/case-2-animation.mp4)（黎曼猜想 · 2.8 MB）
+
+两个视频是同一套动画引擎跑出来的，**看开头 10 分钟就能看出"同一套引擎、两种叙事"是什么感觉。**
 
 视觉产物（①动画 / ②交互 / ③因果图 / ⑤自测）用 `templates/` 里同名引擎重建——模板里已经带了一份真跑过的数据，换 DATA 区就行。
 

@@ -152,9 +152,9 @@ templates/
   02-interactive.html    ② 引擎（状态机 + 双画布）
   03-graph.html          ③ 引擎（SVG 节点图 + 抽屉）
   04-quiz.html           ⑤ 引擎（房间 + 闭卷巡宫）
-examples/                两个真实案例：判断过程 + ④成品
-  case-1-science-hypotheses/
-  case-2-riemann/
+examples/                两个真实案例：逐步解析 + 判断过程 + ④成品 + 配图
+  case-1-science-hypotheses/  walkthrough.md / index.md / cheatsheet.md / media/
+  case-2-riemann/             walkthrough.md / index.md / cheatsheet.md / media/
 runs/ledger.md           运行台账（本地，不随发布）
 test-prompts.json        回归用例
 ```
@@ -171,6 +171,11 @@ test-prompts.json        回归用例
 | 难点 | 两个主题凭什么放在一起 | 作者自己都说讲不清 |
 | 体检 | `c1 d2 s1 e1 m1 sp2` | `c1 d2 s2 e0 m2 sp2` |
 | 形态差异 | 双泳道（理论/工程） | 双泳道（推演/验收）+ 边界节 + 边界房 |
+
+每例都有 `walkthrough.md`：**按五个阶段逐步拆解**，每一段配截帧和图，附 2 分钟完整视频。
+
+- [案例 1 逐步解析](examples/case-1-science-hypotheses/walkthrough.md) · [视频](https://github.com/iFAi903/nodifi-skill/releases/download/v0.4.2/case-1-animation.mp4)
+- [案例 2 逐步解析](examples/case-2-riemann/walkthrough.md) · [视频](https://github.com/iFAi903/nodifi-skill/releases/download/v0.4.2/case-2-animation.mp4)
 
 建议对照读 `index.md` 里的「我对方法的改动」——**那一段才是这套东西的判断力所在。**
 
