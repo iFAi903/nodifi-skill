@@ -7,7 +7,7 @@ description: |
   不用于：一次性的名词解释（直接答）、需要动手做而非理解的任务（去做项目）、以及用户只要结论不要理解的场景。
 
   English: Nodifi turns any hard topic into five checkable artifacts — a 2-minute 3Blue1Brown-style animation, a three-level interactive experiment, an animated SVG causal graph, a plain-language cheat sheet, and a retrieval quiz — plus a theme probe that reshapes each stage per topic and a script that verifies the artifacts against the skill's own gates. Use when the goal is understanding you can restate and test, not a prettier explanation. Not for one-off definitions or hands-on projects.
-version: 0.4.3
+version: 0.5.0
 license: MIT
 ---
 

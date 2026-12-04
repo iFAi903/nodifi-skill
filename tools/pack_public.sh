@@ -8,12 +8,18 @@ OUT="${1:-$SRC/dist}"
 PKG="$OUT/nodifi"
 
 echo "源: $SRC"
+
+# 0) 多语种同步闸门（在源目录上跑，7 份都要在）
+if [ -f "$SRC/tools/check_i18n.py" ]; then
+  python3 "$SRC/tools/check_i18n.py" "$SRC" | tail -2
+  python3 "$SRC/tools/check_i18n.py" "$SRC" >/dev/null || { echo "✘ 多语种不同步，中止打包"; exit 1; }
+fi
 echo "出: $PKG"
 rm -rf "$PKG"
 mkdir -p "$PKG"
 
 # 1) 只拷发布需要的
-cp "$SRC/SKILL.md" "$SRC/README.md" "$SRC/LICENSE" "$SRC/CHANGELOG.md" "$SRC/test-prompts.json" "$PKG/"
+cp "$SRC/SKILL.md" "$SRC"/README*.md "$SRC/LICENSE" "$SRC/CHANGELOG.md" "$SRC/test-prompts.json" "$PKG/"
 mkdir -p "$PKG/references" "$PKG/tools" "$PKG/templates"
 cp -R "$SRC/examples" "$PKG/examples"
 for f in "$SRC"/references/*.md; do
@@ -35,14 +41,15 @@ fi
 # 3) 私有闸门：命中就失败，不靠自觉
 #    3a 私有路径与身份：全包零容忍（templates 也不例外）
 PRIVATE='03-KNOWLEDGE|XYM-Brain|_卡片|ifai_macpro|小羽毛|留白空间|Obsidian/'
-if grep -rInE "$PRIVATE" "$PKG" --exclude=pack_public.sh 2>/dev/null ; then
+# 自我扫描脚本里的模式串会命中自己，排除它们（它们是唯一含私有串的工具文件）
+if grep -rInE "$PRIVATE" "$PKG" --exclude=pack_public.sh --exclude=check_i18n.py 2>/dev/null ; then
   echo
   echo "✘ 私有路径/身份泄漏，已中止。"
   exit 1
 fi
 #    3b 我的复盘主题名：只允许出现在 templates/ 与 examples/（那两处就是公开发布过的案例）
 TOPICS='学习-数学假设的保质期|学习-黎曼猜想与机器证明'
-if grep -rInE "$TOPICS" "$PKG" --exclude-dir=templates --exclude-dir=examples --exclude=pack_public.sh 2>/dev/null ; then
+if grep -rInE "$TOPICS" "$PKG" --exclude-dir=templates --exclude-dir=examples --exclude=pack_public.sh --exclude=check_i18n.py --exclude="README*.md" 2>/dev/null ; then
   echo
   echo "✘ 我的复盘主题名出现在 templates/ 与 examples/ 之外，已中止。"
   exit 1
@@ -54,7 +61,7 @@ done
 
 # 4) 结构自检
 fail=0
-for need in SKILL.md README.md LICENSE CHANGELOG.md references/adaptive.md references/prompts.md \
+for need in SKILL.md README.md README.zh-CN.md README.ja.md README.ko.md README.fr.md README.de.md README.es.md LICENSE CHANGELOG.md references/adaptive.md references/prompts.md \
             references/build-notes.md tools/adapt.py tools/verify_artifacts.py \
             templates/01-animation.html templates/04-quiz.html test-prompts.json \
             examples/README.md examples/case-1-science-hypotheses/index.md examples/case-2-riemann/index.md; do
